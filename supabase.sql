@@ -35,3 +35,7 @@ drop policy if exists "audios propios" on storage.objects;
 create policy "audios propios" on storage.objects for all to authenticated
   using (bucket_id = 'audios' and (storage.foldername(name))[1] = auth.uid()::text)
   with check (bucket_id = 'audios' and (storage.foldername(name))[1] = auth.uid()::text);
+
+-- Permisos de la API (el proyecto no da acceso automático a tablas nuevas)
+grant select, insert, update, delete on public.respaldos to authenticated;
+grant select, insert, update, delete on public.portal to authenticated;
