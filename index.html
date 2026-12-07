@@ -740,7 +740,7 @@ else{V.view=S.rol==='tutor'?'tinicio':'hoy';if(!S.modificado){S.modificado=Date.
  addEventListener('online',()=>{if(CL.ses)pull()});
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&CL.ses&&!$('#ovl').innerHTML)pull()});
  setInterval(()=>{if(S.rol==='vet'&&V.view==='hoy'&&!$('#ovl').innerHTML)render()},60000)}
-if('serviceWorker' in navigator&&location.protocol==='https:'&&!location.hostname.endsWith('claude.ai')){navigator.serviceWorker.register('sw.js').catch(()=>{})}
+if('serviceWorker' in navigator&&location.protocol==='https:'&&!location.hostname.endsWith('claude.ai')){navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{r.update();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')r.update()})}).catch(()=>{});let swr=!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(swr||REC||$('#ovl').innerHTML)return;swr=true;location.reload()})}
 }
 </script>
 </body>
