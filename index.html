@@ -263,6 +263,10 @@ const CL={ses:null,on:()=>!!(SUPA_URL&&SUPA_KEY),
  async token(){if(!this.ses)throw new Error('Sin sesión');if(Date.now()>this.ses.exp-60000){try{this.set(await this.auth('token?grant_type=refresh_token',{refresh_token:this.ses.rt}))}catch(e){if(e.status===400||e.status===401){this.set(null);render()}throw e}}return this.ses.at},
  async req(path,opt={}){const t=await this.token();const h={apikey:SUPA_KEY,Authorization:'Bearer '+t,...(opt.headers||{})};if(typeof opt.body==='string')h['Content-Type']='application/json';const r=await fetch(SUPA_URL+path,{...opt,headers:h});if(!r.ok){const tx=await r.text();throw new Error(tx||('Error '+r.status))}return r}};
 CL.load();
+/* Al volver desde el correo de confirmación, Supabase deja la sesión en el #hash de la dirección */
+if(/access_token=|error_description=/.test(location.hash)){const h=new URLSearchParams(location.hash.slice(1));const at=h.get('access_token');
+ if(at){try{const pl=JSON.parse(atob(at.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));CL.set({access_token:at,refresh_token:h.get('refresh_token'),expires_in:Number(h.get('expires_in'))||3600,user:{id:pl.sub,email:pl.email}})}catch(e){}}
+ history.replaceState(null,'',location.pathname+location.search)}
 const AUTHERR=m=>/invalid login/i.test(m)?'Correo o clave incorrectos':/not confirmed/i.test(m)?'Falta confirmar el correo: revisa la bandeja de entrada':/already registered/i.test(m)?'Ese correo ya tiene cuenta: usa Entrar':/password/i.test(m)?'La clave debe tener al menos 6 caracteres':m;
 let pushT=null,cloudSt='',pendingCloud=null;
 const hora=ts=>new Date(ts).toLocaleString('es-CL',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
@@ -679,7 +683,7 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-nav],[dat
   else if(a==='recSave'){if(REC&&REC.mr.state==='recording'){toast('Detén la grabación primero');return}if(!REC||!REC.blob){toast('Graba el audio primero');return}
    const id=uid(),r=REC;IDB.put(id,r.blob).then(()=>{S.historial.push({id:uid(),pacId:V.pac,fecha:today(),motivo:'Nota de audio',audioId:id,dur:r.dur,anam:'',examen:{},dx:'',tto:val('au_t'),visible:false,prox:'',subido:false});REC=null;save();close();V.tab='historial';render();toast('Nota de audio guardada')}).catch(()=>toast('No se pudo guardar el audio en este dispositivo'))}
   else if(a==='calAll'){const t=today();addToCal(S.visitas.filter(v=>v.fecha>=t&&v.fecha<=addD(t,6)&&v.estado!=='cancelada'&&v.estado!=='realizada').sort((x,y)=>(x.fecha+x.hora).localeCompare(y.fecha+y.hora)))}
-  else if(a==='signup'){const em=val('lg_e'),pw=$('#lg_p').value;if(!em||!pw){toast('Escribe correo y clave');return}CL.auth('signup',{email:em,password:pw}).then(j=>{if(j.access_token){CL.set(j);render();pull()}else toast('Te enviamos un correo para confirmar la cuenta. Confírmalo y luego toca Entrar.')}).catch(e=>toast(AUTHERR(e.message)))}
+  else if(a==='signup'){const em=val('lg_e'),pw=$('#lg_p').value;if(!em||!pw){toast('Escribe correo y clave');return}CL.auth('signup?redirect_to='+encodeURIComponent(location.origin+location.pathname),{email:em,password:pw}).then(j=>{if(j.access_token){CL.set(j);render();pull()}else toast('Te enviamos un correo para confirmar la cuenta. Confírmalo y luego toca Entrar.')}).catch(e=>toast(AUTHERR(e.message)))}
   else if(a==='logout'){CL.set(null);cloudSt='';render();toast('Sesión cerrada. Los datos siguen en este dispositivo.')}
   else if(a==='pushNow'){push().then(()=>toast(cloudSt==='ok'?'Respaldo listo':'No se pudo respaldar. Revisa la conexión.'))}
   else if(a==='pullNow'){pull()}
