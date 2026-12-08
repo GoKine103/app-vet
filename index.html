@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>App Vet</title>
+<title>AlmaVet</title>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#902878">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="App Vet">
+<meta name="apple-mobile-web-app-title" content="AlmaVet">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -156,7 +156,7 @@ audio{width:100%;max-width:420px;margin-top:6px}
 </head>
 <body>
 <header class="top"><div class="in">
-  <div class="brand"><img id="blogo" alt=""><div>App Vet<small id="bname"></small></div></div>
+  <div class="brand"><img id="blogo" alt=""><div>AlmaVet<small id="bname"></small></div></div>
   <div class="role" role="group" aria-label="Ver la app como">
     <button id="rVet" type="button">Veterinaria</button>
     <button id="rTut" type="button">Tutor</button>
@@ -310,7 +310,7 @@ const blobToData=b=>new Promise(ok=>{const r=new FileReader();r.onload=()=>ok(r.
 
 /* RECORDATORIOS: archivo de calendario con aviso 2 h antes */
 function icsFor(vs){const st=x=>String(x||'').replace(/[\\,;]/g,m=>'\\'+m).replace(/\n/g,'\\n');const dt=(f,h)=>f.replace(/-/g,'')+'T'+h.replace(':','')+'00';
- const L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//App Vet//ES','CALSCALE:GREGORIAN','METHOD:PUBLISH'];
+ const L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//AlmaVet//ES','CALSCALE:GREGORIAN','METHOD:PUBLISH'];
  vs.forEach(v=>{const p=pac(v.pacId);if(!p)return;const t=tut(p.tutorId)||{};const e=pd(v.fecha);const[h,m]=v.hora.split(':').map(Number);e.setHours(h,m+Number(v.dur||30));
   L.push('BEGIN:VEVENT','UID:'+v.id+'@appvet','DTSTAMP:'+new Date().toISOString().replace(/[-:]/g,'').slice(0,15)+'Z','DTSTART:'+dt(v.fecha,v.hora),'DTEND:'+ymd(e).replace(/-/g,'')+'T'+pad(e.getHours())+pad(e.getMinutes())+'00',
   'SUMMARY:'+st('Visita: '+p.nombre+' ('+(t.nombre||'')+')'),'LOCATION:'+st([t.dir,t.comuna].filter(Boolean).join(', ')),'DESCRIPTION:'+st(v.motivo+'\nTel: '+(t.tel||'')+(t.indic?'\n'+t.indic:'')),
@@ -320,7 +320,7 @@ async function saveFile(blob,name,msg,preferDownload){const file=new File([blob]
  if(!preferDownload){try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:name});return true}}catch(e){if(e&&e.name==='AbortError')return false}}
  const D=await getDl();if(D){try{await D.save({filename:name,data:blob});toast(msg);return true}catch(e){try{await D.save({filename:name,data:new Uint8Array(await blob.arrayBuffer())});toast(msg);return true}catch(e2){}}}
  try{const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);toast(msg);return true}catch(e){toast('Este visor no permite descargar archivos');return false}}
-function addToCal(vs){if(!vs.length){toast('No hay visitas para agregar');return}saveFile(new Blob([icsFor(vs)],{type:'text/calendar'}),vs.length===1?'visita-'+pac(vs[0].pacId).nombre.replace(/\W+/g,'')+'.ics':'visitas-app-vet.ics','Abre el archivo para agregarlo a tu calendario con aviso 2 h antes',true)}
+function addToCal(vs){if(!vs.length){toast('No hay visitas para agregar');return}saveFile(new Blob([icsFor(vs)],{type:'text/calendar'}),vs.length===1?'visita-'+pac(vs[0].pacId).nombre.replace(/\W+/g,'')+'.ics':'visitas-almavet.ics','Abre el archivo para agregarlo a tu calendario con aviso 2 h antes',true)}
 const minsTo=v=>{const d=pd(v.fecha);const[h,m]=v.hora.split(':').map(Number);d.setHours(h,m);return Math.round((d-Date.now())/6e4)};
 
 /* CALCULADORA DE DOSIS */
@@ -630,7 +630,7 @@ function pdfBlob(r){const J=window.jspdf&&window.jspdf.jsPDF;if(!J)return null;c
 let dl=null;
 let pendingRestore=null;
 async function backup(){const t=today();S.ultimoRespaldo=t;save();const audios={};for(const h of S.historial.filter(h=>h.audioId)){try{const b=await getAudio(h.audioId);if(b)audios[h.audioId]=await blobToData(b)}catch(e){}}
- const b=new Blob([JSON.stringify({app:'appvet',version:2,fecha:t,datos:S,audios})],{type:'application/json'});if(await saveFile(b,'respaldo-app-vet-'+t+'.json','Respaldo descargado'))render()}
+ const b=new Blob([JSON.stringify({app:'appvet',version:2,fecha:t,datos:S,audios})],{type:'application/json'});if(await saveFile(b,'respaldo-almavet-'+t+'.json','Respaldo descargado'))render()}
 async function getDl(){if(dl===null){try{dl=window.claude?.use?await window.claude.use('downloads'):false}catch(e){dl=false}}return dl}
 function fname(r){return (r.tipo==='receta'?'Receta':'Orden')+'_'+(recInfo(r).nombre||'paciente').normalize('NFD').replace(/[^A-Za-z0-9]+/g,'')+'_'+r.fecha+'.pdf'}
 async function sendPdf(r){await flatten();const b=pdfBlob(r);if(!b){toast('No se pudo cargar el generador de PDF');return}
@@ -704,7 +704,7 @@ document.addEventListener('change',e=>{const id=e.target.id;
  if(id==='r_pac'){$('#libBox').style.display=e.target.value?'none':'grid'}
  if(id==='tsel'){S.tutorVista=e.target.value;PV={pet:null,tab:'resumen'};save();render()}
  if(id==='upB'){const f=e.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{try{const j=JSON.parse(rd.result);const d=j&&j.app==='appvet'?j.datos:null;if(!d||!d.perfil||!Array.isArray(d.pacientes))throw 0;pendingRestore={datos:d,audios:j.audios||{}};
-  $('#restoreZone').innerHTML=`<div class="warn" style="margin-top:14px">Respaldo del ${esc(fmt(j.fecha))}: ${d.pacientes.length} pacientes y ${d.recetas.length} recetas. Reemplazará los datos actuales de este dispositivo. <button type="button" class="btn sm a" data-act="restoreOk">Sí, cargar</button></div>`}catch(err){toast('Ese archivo no es un respaldo de App Vet')}};rd.readAsText(f);e.target.value=''}
+  $('#restoreZone').innerHTML=`<div class="warn" style="margin-top:14px">Respaldo del ${esc(fmt(j.fecha))}: ${d.pacientes.length} pacientes y ${d.recetas.length} recetas. Reemplazará los datos actuales de este dispositivo. <button type="button" class="btn sm a" data-act="restoreOk">Sí, cargar</button></div>`}catch(err){toast('Ese archivo no es un respaldo de AlmaVet')}};rd.readAsText(f);e.target.value=''}
  if(id==='upT'||id==='upF'){const f=e.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{const img=new Image();img.onload=()=>{const c=document.createElement('canvas');const sc=Math.min(1,600/Math.max(img.width,img.height));c.width=img.width*sc;c.height=img.height*sc;const x=c.getContext('2d');if(!/png/i.test(f.type)){x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height)}x.drawImage(img,0,0,c.width,c.height);S.perfil[id==='upT'?'timbre':'firma']=c.toDataURL('image/png');save();flatten();render();toast('Imagen guardada')};img.src=rd.result};rd.readAsDataURL(f)}});
 document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if($('#ovl2').innerHTML)close2();else if($('#ovl').innerHTML)close()});
 document.addEventListener('submit',e=>{e.preventDefault();const f=e.target;
