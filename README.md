@@ -1,4 +1,4 @@
-# App Vet
+# AlmaVet
 
 App para atención veterinaria a domicilio: agenda, fichas de pacientes, vacunas, recetas en PDF y portal para tutores.
 
