@@ -18,7 +18,7 @@
    COLOUR the talonario: cream ground, plum #902878 dominant, peach #fcd8bc boxes, burnt orange for due vaccines
    TYPE Plus Jakarta Sans throughout, heavy for titles and times
    LAYOUT one column up to 760px, bottom tab bar; phone: title, day list, buttons in thumb reach */
-:root{color-scheme:light dark;--bg:light-dark(#fffaf5,#1a1018);--ink:light-dark(#2a1426,#f6eef4);--mut:light-dark(#6e5a69,#bba9b6);--line:light-dark(#f0e2d8,#3a2635);--pri:light-dark(#902878,#e59ad4);--pri2:light-dark(#f7e6f2,#3a1832);--acc:light-dark(#c4501c,#ffa577);--acc2:light-dark(#fde1cc,#3d2216);--ok:light-dark(#1d7a52,#6fd4a5);--card:light-dark(#ffffff,#24161f);--soft:light-dark(#fbf1ea,#21131c);--peach:light-dark(#fcd8bc,#4a2c22)}
+:root{color-scheme:light dark;--bg:light-dark(#fffaf5,#1a1018);--ink:light-dark(#2a1426,#f6eef4);--mut:light-dark(#6e5a69,#bba9b6);--line:light-dark(#f0e2d8,#3a2635);--pri:light-dark(#902878,#e59ad4);--prid:#902878;--pri2:light-dark(#f7e6f2,#3a1832);--acc:light-dark(#c4501c,#ffa577);--acc2:light-dark(#fde1cc,#3d2216);--ok:light-dark(#1d7a52,#6fd4a5);--card:light-dark(#ffffff,#24161f);--soft:light-dark(#fbf1ea,#21131c);--peach:light-dark(#fcd8bc,#4a2c22)}
 :root[data-theme=light]{color-scheme:light}
 :root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -34,7 +34,7 @@ header.top .in{max-width:760px;margin:0 auto;padding:14px 16px;display:flex;gap:
 .role{display:flex;background:rgba(255,255,255,.16);border-radius:999px;padding:3px}
 .role[hidden]{display:none}
 .role button{border:0;background:none;color:#fff;padding:8px 14px;border-radius:999px;min-height:38px;cursor:pointer;font-weight:600;font-size:14px}
-.role button.on{background:#fff;color:#902878}
+.role button.on{background:#fff;color:var(--prid)}
 .sample{font-size:13px;color:var(--mut);margin:14px 0 0}
 h1{font-size:clamp(30px,6vw,40px);line-height:1.05;letter-spacing:-.02em;margin:18px 0 6px;text-wrap:balance}
 h2{font-size:20px;letter-spacing:-.01em;margin:26px 0 10px}
@@ -628,7 +628,11 @@ async function portalMain(){localStorage.setItem('appvet.tutorToken',PTOK);docum
   if(PD)localStorage.setItem(ck,JSON.stringify(PD));else localStorage.removeItem(ck);drawPortal()}
  catch(e){drawPortal(PD?'<div class="note" style="margin-top:14px">Sin conexión: estás viendo la última versión guardada.</div>':'<div class="note" style="margin-top:14px">No se pudo cargar la ficha. Revisa tu conexión.</div>')}}
 
-function render(){if(PTOK)return drawPortal();$('#blogo').src=logoSrc();
+/* Color de la app: morado para la administración y la plantilla clásica; el resto usa el color de su receta */
+function appColor(){const r=document.documentElement.style,mo=!CL.ses||LIC.admin()||clasica();const m=mo?'#902878':tema().m;
+ if(mo){['--pri','--pri2','--prid'].forEach(k=>r.removeProperty(k))}else{r.setProperty('--pri',`light-dark(${m},color-mix(in srgb,${m} 45%,white))`);r.setProperty('--pri2',`light-dark(color-mix(in srgb,${m} 11%,white),color-mix(in srgb,${m} 28%,#1a1018))`);r.setProperty('--prid',m)}
+ const tc=document.querySelector('meta[name=theme-color]');if(tc)tc.content=m}
+function render(){if(PTOK)return drawPortal();appColor();$('#blogo').src=logoSrc();
  if(CL.on()&&!CL.ses){$('#nav').hidden=true;document.querySelector('.role').hidden=true;$('#bname').textContent='';$('#app').innerHTML=vLogin();return}
  /* La cuenta de administración solo ve el panel de clientas */
  if(LIC.admin()){$('#nav').hidden=true;document.querySelector('.role').hidden=true;$('#bname').textContent='Administración';$('#app').innerHTML=vAdmin()+'<div class="acts" style="margin:26px 0 10px"><button type="button" class="btn" data-act="logout">Cerrar sesión</button></div>';if(ADM===null&&!ADMLOAD)admLoad();return}
