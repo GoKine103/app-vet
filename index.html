@@ -66,6 +66,16 @@ h3{font-size:17px;margin:0}
 .pc:hover{border-color:var(--pri)}
 .av{flex:none;width:48px;height:48px;border-radius:14px;background:var(--pri2);display:grid;place-items:center}
 .av svg{width:30px;height:30px}
+.av img{width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block}
+button.av{border:0;padding:0;cursor:zoom-in}
+.ph .av{position:relative}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips label{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:7px 12px;font-size:14px;font-weight:600;cursor:pointer;min-height:38px}
+.chips input{position:absolute;opacity:0;pointer-events:none}
+.chips label:has(input:checked){background:var(--pri);border-color:var(--pri);color:#fff}
+.carac{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 0}
+.fprev{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.fprev img,.fprev .ph0{width:84px;height:84px;border-radius:18px;object-fit:cover;background:var(--pri2);display:grid;place-items:center}
 .grow{flex:1}
 .empty{padding:26px;text-align:center;color:var(--mut);border:1px dashed var(--line);border-radius:16px}
 .search{width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card);font-size:16px;min-height:48px}
@@ -360,6 +370,12 @@ const ICON={Perro:'<svg viewBox="0 0 32 32"><path d="M8 9l-3 7 4 2 2-5M24 9l3 7-
  Gato:'<svg viewBox="0 0 32 32"><path d="M8 6l3 7h10l3-7-6 4h-4z" fill="var(--pri)"/><ellipse cx="16" cy="18" rx="9" ry="8" fill="var(--pri)"/><circle cx="12.5" cy="17" r="1.4" fill="#fff"/><circle cx="19.5" cy="17" r="1.4" fill="#fff"/><path d="M14.6 20.5h2.8L16 22z" fill="#fff"/></svg>',
  Otra:'<svg viewBox="0 0 32 32"><ellipse cx="12" cy="9" rx="2.6" ry="7" fill="var(--pri)"/><ellipse cx="20" cy="9" rx="2.6" ry="7" fill="var(--pri)"/><circle cx="16" cy="20" r="8" fill="var(--pri)"/><circle cx="13" cy="19" r="1.3" fill="#fff"/><circle cx="19" cy="19" r="1.3" fill="#fff"/></svg>'};
 const ic=e=>ICON[e]||ICON.Otra;
+const avHtml=(p,big)=>p.foto?(big?`<button type="button" class="av" data-verfoto="${esc(p.id)}" aria-label="Ver foto de ${esc(p.nombre)}"><img alt="" src="${p.foto}"></button>`:`<span class="av"><img alt="" src="${p.foto}"></span>`):`<span class="av">${ic(p.especie)}</span>`;
+const CARAC=['Amistoso','Tranquilo','Juguetón','Temeroso','Nervioso','Ansioso al manejo','Muerde','Arañazos','Usar bozal','Agresivo con otros animales','Le gusta el churu','Se calma con premios','Sensible al tacto','No le gusta el auto'];
+const dirQ=t=>encodeURIComponent([t.dir,t.comuna,'Chile'].filter(Boolean).join(', '));
+const mapsBtns=(t,cls)=>t&&t.dir?`<a class="btn ${cls||'sm'}" href="https://www.google.com/maps/dir/?api=1&destination=${dirQ(t)}" target="_blank" rel="noopener">Google Maps</a><a class="btn ${cls||'sm'}" href="https://waze.com/ul?q=${dirQ(t)}&navigate=yes" target="_blank" rel="noopener">Waze</a>`:'';
+let FOTO_TMP;
+function fotoFile(f){return new Promise((ok,ko)=>{const rd=new FileReader();rd.onload=()=>{const img=new Image();img.onload=()=>{const M=480,sc=Math.min(1,M/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.round(img.width*sc);c.height=Math.round(img.height*sc);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);ok(c.toDataURL('image/jpeg',.78))};img.onerror=()=>ko(new Error('img'));img.src=rd.result};rd.onerror=()=>ko(rd.error);rd.readAsDataURL(f)})}
 
 function vacStatus(v){const n=diff(v.proxima,today());if(n<0)return{c:'a',t:'Vencida hace '+(-n)+(n===-1?' día':' días'),n};if(n===0)return{c:'a',t:'Vence hoy',n};if(n<=3)return{c:'a',t:'En '+n+(n===1?' día':' días')+' · 2.º aviso',n};if(n<=14)return{c:'',t:'En '+n+' días · 1.er aviso',n};return{c:'m',t:'En '+n+' días',n}}
 
@@ -384,13 +400,13 @@ function vHoy(){const t=today();const end=V.rango==='hoy'?t:addD(t,6);
  ${cloudHtml()}
  ${days.length?days.map(d=>`<section class="day">${V.rango==='sem'?`<div class="dh">${esc(fmtL(d))}</div>`:''}${vs.filter(v=>v.fecha===d).map(visitRow).join('')}</section>`).join(''):'<div class="empty">No hay visitas en este rango. Agenda una con el botón de arriba.</div>'}
  ${S.ejemplo?'<p class="sample">Pacientes y tutores son de ejemplo.</p>':''}`}
-function visitRow(v){const p=pac(v.pacId);if(!p)return'';const tu=tut(p.tutorId);const recWa=`https://wa.me/${phone(tu.tel)}?text=${encodeURIComponent(`Hola ${tu.nombre.split(' ')[0]}, te recuerdo que ${v.fecha===today()?'hoy':fmtL(v.fecha).toLowerCase()} a las ${v.hora} llego a ver a ${p.nombre}. ¡Nos vemos! ${S.perfil.nombre}`)}`;const dirQ=encodeURIComponent(tu.dir+', '+tu.comuna+', Chile');
+function visitRow(v){const p=pac(v.pacId);if(!p)return'';const tu=tut(p.tutorId);const recWa=`https://wa.me/${phone(tu.tel)}?text=${encodeURIComponent(`Hola ${tu.nombre.split(' ')[0]}, te recuerdo que ${v.fecha===today()?'hoy':fmtL(v.fecha).toLowerCase()} a las ${v.hora} llego a ver a ${p.nombre}. ¡Nos vemos! ${S.perfil.nombre}`)}`;
  const est={agendada:['m','Agendada'],confirmada:['','Confirmada'],realizada:['ok','Realizada']}[v.estado]||['m',v.estado];
  const wa=`https://wa.me/${phone(tu.tel)}?text=${encodeURIComponent(`Hola ${tu.nombre.split(' ')[0]}, te confirmo la visita para ${p.nombre} el ${fmtL(v.fecha).toLowerCase()} a las ${v.hora}. ¿Me confirmas? ${S.perfil.nombre}`)}`;
  return `<article class="visit"><div class="time">${esc(v.hora)}<small>${esc(v.dur)} min</small></div><div class="vinfo">
  <h3><button type="button" data-pac="${p.id}">${esc(p.nombre)}</button> <span class="tag ${est[0]}">${est[1]}</span></h3>
  <p class="meta">${esc(v.motivo)}<br>${esc(tu.nombre)} · ${esc(tu.dir)}, ${esc(tu.comuna)}${tu.indic?'<br>'+esc(tu.indic):''}</p>
- <div class="acts"><a class="btn sm" href="https://www.google.com/maps/dir/?api=1&destination=${dirQ}" target="_blank" rel="noopener">Ruta</a>
+ <div class="acts">${mapsBtns(tu)}
  ${v.estado==='agendada'?`<a class="btn sm" href="${wa}" target="_blank" rel="noopener" data-confirm="${v.id}">Confirmar por WhatsApp</a>`:''}
  ${v.estado==='confirmada'&&diff(v.fecha,today())<=1?`<a class="btn sm" href="${recWa}" target="_blank" rel="noopener">Recordar al tutor</a>`:''}
  <button type="button" class="btn sm" data-ics="${v.id}">Aviso 2 h antes</button>
@@ -403,14 +419,15 @@ function vPacientes(){const q=V.q.toLowerCase();const ps=S.pacientes.filter(p=>{
  return `<h1>Pacientes</h1><p class="sub">${S.pacientes.length} pacientes de ${S.tutores.length} tutores</p>
  <div class="seg"><input class="search" id="q" type="text" placeholder="Buscar por mascota, tutor o raza" value="${esc(V.q)}" style="flex:1"><button type="button" class="btn p" data-act="npac">+ Nuevo paciente</button></div>
  <div class="list">${ps.length?ps.map(p=>{const t=tut(p.tutorId);const due=S.vacunas.filter(v=>v.pacId===p.id&&diff(v.proxima,today())<=14).length;
- return `<button type="button" class="pc" data-pac="${p.id}"><span class="av">${ic(p.especie)}</span><span class="grow"><h3>${esc(p.nombre)}</h3><span class="meta">${esc(p.especie==='Otra'?p.raza:p.especie+' · '+p.raza)} · ${esc(edad(p.nac))}<br>${esc(t.nombre)}</span></span>${due?'<span class="tag a">Vacuna próxima</span>':''}</button>`}).join(''):'<div class="empty">No hay pacientes que coincidan.</div>'}</div>`}
+ return `<button type="button" class="pc" data-pac="${p.id}">${avHtml(p)}<span class="grow"><h3>${esc(p.nombre)}</h3><span class="meta">${esc(p.especie==='Otra'?p.raza:p.especie+' · '+p.raza)} · ${esc(edad(p.nac))}<br>${esc(t.nombre)}</span></span>${due?'<span class="tag a">Vacuna próxima</span>':''}</button>`}).join(''):'<div class="empty">No hay pacientes que coincidan.</div>'}</div>`}
 
 function vPaciente(tutorMode){const p=pac(V.pac);if(!p)return vPacientes();const t=tut(p.tutorId);const peso=p.pesos.length?p.pesos[p.pesos.length-1].kg+' kg':'';
  const ex=(EXTRA[p.especie]||[]).map(([k,l,ty])=>p.extra?.[k]?`<div><b>${esc(l)}</b>${esc(ty==='date'?fmt(p.extra[k]):p.extra[k])}</div>`:'').join('');
  const tabs=tutorMode?[['historial','Historial'],['vacunas','Vacunas'],['recetas','Recetas']]:[['historial','Historial'],['vacunas','Vacunas'],['recetas','Recetas'],['ficha','Ficha y tutor']];
  return `${tutorMode?'':'<p style="margin:14px 0 0"><button type="button" class="btn sm" data-nav="pacientes">← Pacientes</button></p>'}
- <div class="ph"><span class="av">${ic(p.especie)}</span><div><h1>${esc(p.nombre)}</h1><p class="sub" style="margin:4px 0 0">${esc(p.especie==='Otra'?p.raza:p.especie+' · '+p.raza)} · ${esc(p.sexo)} ${esc(p.repro.toLowerCase())}</p></div></div>
+ <div class="ph">${avHtml(p,true)}<div><h1>${esc(p.nombre)}</h1><p class="sub" style="margin:4px 0 0">${esc(p.especie==='Otra'?p.raza:p.especie+' · '+p.raza)} · ${esc(p.sexo)} ${esc(p.repro.toLowerCase())}</p>${tutorMode?'':`<label class="btn sm" style="margin-top:6px">${p.foto?'Cambiar foto':'+ Foto'}<input id="upFoto" type="file" accept="image/*" hidden></label>`}</div></div>
  ${p.alerta?`<div class="alert">${esc(p.alerta)}</div>`:''}
+ ${!tutorMode&&((p.carac||[]).length||p.caracNota)?`<div class="carac">${(p.carac||[]).map(c=>`<span class="tag">${esc(c)}</span>`).join('')}${p.caracNota?`<span class="tag m" style="white-space:normal">${esc(p.caracNota)}</span>`:''}</div>`:''}
  <div class="facts"><div><b>Edad</b>${esc(edad(p.nac))}</div><div><b>Peso</b>${esc(peso)||'—'}</div><div><b>Alergias</b>${esc(p.alergias)||'—'}</div>${p.cronicas?`<div><b>Enfermedades crónicas</b>${esc(p.cronicas)}</div>`:''}${tutorMode?'':`<div><b>Tutor</b>${esc(t.nombre)}</div>`}${ex}</div>
  ${tutorMode?'':`<div class="acts"><button type="button" class="btn p" data-act="nconsulta">+ Registrar consulta</button><button type="button" class="btn" data-act="nvac">+ Vacuna</button><button type="button" class="btn" data-act="nreceta">+ Receta</button><button type="button" class="btn" data-act="nexam">+ Orden de exámenes</button><button type="button" class="btn" data-act="naudio">+ Nota de audio</button><button type="button" class="btn" data-act="calc">Calculadora de dosis</button></div>`}
  <div class="tabs" role="tablist">${tabs.map(([k,l])=>`<button type="button" role="tab" data-tab="${k}" class="${V.tab===k?'on':''}">${l}</button>`).join('')}</div>
@@ -437,7 +454,7 @@ function vRecetas(){const rs=S.recetas.slice().sort(recSort);
  <div class="acts"><button type="button" class="btn p" data-act="nrecL">+ Receta</button><button type="button" class="btn" data-act="nexamL">+ Orden de exámenes</button><button type="button" class="btn" data-act="calc">Calculadora de dosis</button></div>
  <h2>Emitidas</h2>${rs.length?rs.map(r=>{const i=recInfo(r);return `<div class="vrow"><div><h3>${esc(i.nombre||'Sin nombre')} · ${r.tipo==='receta'?'Receta':'Orden'}${r.pacId?'':' <span class="tag m">No paciente</span>'}</h3><p class="meta" style="margin:2px 0 0">${esc(fmt(r.fecha))} · ${esc(recRes(r))}</p></div><button type="button" class="btn sm" data-ver="${r.id}">Ver</button></div>`}).join(''):'<div class="empty">Aún no hay recetas.</div>'}
  ${(S.meds||[]).length?`<h2>Mis medicamentos frecuentes</h2><p class="sub">Se usan en la calculadora de dosis.</p>${S.meds.map((m,i)=>`<div class="vrow"><div><h3>${esc(m.med)}</h3><p class="meta" style="margin:2px 0 0">${esc(m.d)} ${esc({mg:'mg/kg',mcg:'µg/kg',ml:'ml/kg',UI:'UI/kg'}[m.du]||'')}${m.du!=='ml'&&m.c?' · '+esc(m.c)+' '+esc({'mg/comp':'mg por comprimido'}[m.cu]||m.cu):''}${m.h?' · cada '+esc(m.h)+' h':''}</p></div><button type="button" class="btn sm" data-delmed="${i}">Quitar</button></div>`).join('')}`:''}`}
-function tFicha(p,t){return `<div class="facts" style="margin-top:16px"><div><b>Tutor</b>${esc(t.nombre)}</div><div><b>RUT</b>${esc(t.rut)||'—'}</div><div><b>Teléfono</b>${esc(t.tel)}</div><div><b>Correo</b>${esc(t.correo)}</div><div><b>Dirección</b>${esc(t.dir)}, ${esc(t.comuna)}</div><div><b>Cómo llegar</b>${esc(t.indic)||'—'}</div><div><b>Fecha de nacimiento</b>${esc(fmt(p.nac))}</div><div><b>Color</b>${esc(p.color)||'—'}</div><div><b>Microchip</b>${esc(p.chip)||'—'}</div></div>
+function tFicha(p,t){return `<div class="facts" style="margin-top:16px"><div><b>Tutor</b>${esc(t.nombre)}</div><div><b>RUT</b>${esc(t.rut)||'—'}</div><div><b>Teléfono</b>${esc(t.tel)}</div><div><b>Correo</b>${esc(t.correo)}</div><div><b>Dirección</b>${esc(t.dir)}, ${esc(t.comuna)}${t.dir?`<span class="acts" style="margin-top:6px">${mapsBtns(t)}</span>`:''}</div><div><b>Cómo llegar</b>${esc(t.indic)||'—'}</div><div><b>Fecha de nacimiento</b>${esc(fmt(p.nac))}</div><div><b>Color</b>${esc(p.color)||'—'}</div><div><b>Microchip</b>${esc(p.chip)||'—'}</div></div>
  <h2>Historial de peso</h2>${p.pesos.slice().reverse().map(w=>`<div class="vrow"><span>${esc(fmt(w.f))}</span><b style="white-space:nowrap">${esc(w.kg)} kg</b></div>`).join('')||'<p class="sub">Sin registros.</p>'}
  <div class="acts" style="margin-top:16px"><button type="button" class="btn" data-act="editpac">Editar ficha</button><a class="btn" href="https://wa.me/${phone(t.tel)}" target="_blank" rel="noopener">WhatsApp al tutor</a></div>
  <h2>Portal del tutor</h2><p class="sub">${esc(t.nombre)} ve el historial visible, tus comentarios e indicaciones, vacunas, recetas y próximos controles de sus mascotas. Las notas privadas y los audios no se muestran.</p>
@@ -473,7 +490,7 @@ function vPerfil(){const p=S.perfil;return `<h1>Perfil y recetario</h1><p class=
 /* PORTAL DEL TUTOR: la misma vista sirve para el enlace real y para la vista previa de la veterinaria */
 function portalData(tid){const t=tut(tid);if(!t)return null;const pf=S.perfil;const T=today();
  return {vet:{nombre:pf.nombre,titulo:pf.titulo,tel:pf.tel,instagram:pf.instagram,correo:pf.correo},tutor:t.nombre.split(' ')[0],
- mascotas:S.pacientes.filter(p=>p.tutorId===tid).map(p=>({id:p.id,nombre:p.nombre,especie:p.especie,raza:p.raza,sexo:p.sexo,repro:p.repro,nac:p.nac,peso:p.pesos.length?p.pesos[p.pesos.length-1].kg:'',alergias:p.alergias,cronicas:p.cronicas,
+ mascotas:S.pacientes.filter(p=>p.tutorId===tid).map(p=>({id:p.id,nombre:p.nombre,foto:p.foto||'',especie:p.especie,raza:p.raza,sexo:p.sexo,repro:p.repro,nac:p.nac,peso:p.pesos.length?p.pesos[p.pesos.length-1].kg:'',alergias:p.alergias,cronicas:p.cronicas,
   historial:S.historial.filter(h=>h.pacId===p.id&&h.visible).sort((a,b)=>b.fecha.localeCompare(a.fecha)).map(h=>({fecha:h.fecha,motivo:h.motivo,dx:h.dx||'',tto:h.tto||'',com:h.com||'',prox:h.prox||''})),
   vacunas:S.vacunas.filter(v=>v.pacId===p.id).sort((a,b)=>a.proxima.localeCompare(b.proxima)).map(v=>({nombre:v.nombre,tipo:v.tipo,fecha:v.fecha,proxima:v.proxima})),
   recetas:S.recetas.filter(r=>r.pacId===p.id).sort(recSort).map(r=>({fecha:r.fecha,tipo:r.tipo,items:r.items.map(i=>({med:i.med,pos:posol(i)})),examenes:r.examenes.concat(r.otro?[r.otro]:[]),indic:r.indic||''})),
@@ -487,7 +504,7 @@ function pEntry(h){return `<div class="entry"><div class="eh"><h3>${esc(h.motivo
 function vPortal(D){if(!D)return '<div class="empty" style="margin-top:20px">No encontramos esta ficha. Pide un enlace nuevo a tu veterinaria.</div>';
  const ms=D.mascotas||[];const m=ms.find(x=>x.id===PV.pet)||(ms.length===1?ms[0]:null);const v=D.vet||{};
  const contact=v.tel?`<p style="margin-top:22px"><a class="btn p" href="https://wa.me/${phone(v.tel)}?text=${encodeURIComponent('Hola, escribo por '+(m?m.nombre:'mi mascota')+'.')}" target="_blank" rel="noopener">Escribir a ${esc(v.nombre||'la veterinaria')} por WhatsApp</a></p>`:'';
- if(!m)return `<h1>Hola, ${esc(D.tutor)}</h1><p class="sub">Las fichas de tus mascotas, al día.</p><div class="list">${ms.map(x=>{const nx=proximos(x)[0];return `<button type="button" class="pc" data-ppet="${esc(x.id)}"><span class="av">${ic(x.especie)}</span><span class="grow"><h3>${esc(x.nombre)}</h3><span class="meta">${nx?'Próximo: '+esc(nx.t)+', '+esc(fmt(nx.f)):'Sin controles pendientes'}</span></span></button>`}).join('')||'<div class="empty">Aún no hay mascotas registradas.</div>'}</div>`+contact;
+ if(!m)return `<h1>Hola, ${esc(D.tutor)}</h1><p class="sub">Las fichas de tus mascotas, al día.</p><div class="list">${ms.map(x=>{const nx=proximos(x)[0];return `<button type="button" class="pc" data-ppet="${esc(x.id)}">${avHtml(x)}<span class="grow"><h3>${esc(x.nombre)}</h3><span class="meta">${nx?'Próximo: '+esc(nx.t)+', '+esc(fmt(nx.f)):'Sin controles pendientes'}</span></span></button>`}).join('')||'<div class="empty">Aún no hay mascotas registradas.</div>'}</div>`+contact;
  const tabs=[['resumen','Próximos'],['historial','Indicaciones'],['vacunas','Vacunas'],['recetas','Recetas']];const tab=PV.tab;let body='';
  if(tab==='resumen'){const px=proximos(m);const last=(m.historial||[]).find(h=>h.com||h.tto);
   body=(px.length?px.map(x=>`<div class="soon"><div class="eh" style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>${esc(fmtL(x.f))}</b>${x.s?`<span class="tag ${x.s.c}">${esc(x.s.t.split(' · ')[0])}</span>`:`<span class="tag">${esc(x.k)}</span>`}</div><div>${esc((x.k==='Vacuna'||x.k==='Antiparasitario')&&!x.t.toLowerCase().startsWith(x.k.toLowerCase())?x.k+': '+x.t:x.t)}</div></div>`).join(''):'<div class="empty" style="margin-top:14px">No hay controles pendientes.</div>')
@@ -496,7 +513,7 @@ function vPortal(D){if(!D)return '<div class="empty" style="margin-top:20px">No 
  else if(tab==='vacunas')body=(m.vacunas||[]).map(x=>{const st=vacStatus(x);return `<div class="vrow ${st.n<=3?'due':''}"><div><h3>${esc(x.nombre)}</h3><p class="meta" style="margin:2px 0 0">Aplicada ${esc(fmt(x.fecha))} · próxima ${esc(fmt(x.proxima))}</p></div><span class="tag ${st.c}">${esc(st.t.split(' · ')[0])}</span></div>`}).join('')||'<div class="empty" style="margin-top:14px">Sin vacunas registradas.</div>';
  else body=(m.recetas||[]).map(r=>`<div class="entry"><div class="eh"><h3>${r.tipo==='receta'?'Receta':'Orden de exámenes'}</h3><span class="lbl">${esc(fmt(r.fecha))}</span></div>${r.tipo==='receta'?r.items.map(i=>`<p><b>${esc(i.med)}</b><br>${esc(i.pos)}</p>`).join(''):`<p>${r.examenes.map(esc).join('<br>')}</p>`}${r.indic?`<p><span class="lbl">Indicaciones</span><br>${esc(r.indic)}</p>`:''}</div>`).join('')||'<div class="empty" style="margin-top:14px">Aún no hay recetas.</div>';
  return `${ms.length>1?'<p style="margin:14px 0 0"><button type="button" class="btn sm" data-ppet="">← Mis mascotas</button></p>':''}
- <div class="ph"><span class="av">${ic(m.especie)}</span><div><h1>${esc(m.nombre)}</h1><p class="sub" style="margin:4px 0 0">${esc(m.especie==='Otra'?m.raza:m.especie+' · '+m.raza)} · ${esc(m.sexo)} ${esc((m.repro||'').toLowerCase())}</p></div></div>
+ <div class="ph">${avHtml(m)}<div><h1>${esc(m.nombre)}</h1><p class="sub" style="margin:4px 0 0">${esc(m.especie==='Otra'?m.raza:m.especie+' · '+m.raza)} · ${esc(m.sexo)} ${esc((m.repro||'').toLowerCase())}</p></div></div>
  <div class="facts"><div><b>Edad</b>${esc(edad(m.nac))||'—'}</div><div><b>Peso</b>${m.peso?esc(m.peso)+' kg':'—'}</div><div><b>Alergias</b>${esc(m.alergias)||'—'}</div>${m.cronicas?`<div><b>Enfermedades crónicas</b>${esc(m.cronicas)}</div>`:''}</div>
  <div class="tabs" role="tablist">${tabs.map(([k,l])=>`<button type="button" role="tab" data-ptab="${k}" class="${tab===k?'on':''}">${l}</button>`).join('')}</div>${body}${contact}`}
 function tutorPick(){return `<div class="note" style="margin-top:14px">Vista previa: así ve el tutor su portal. <label class="l" style="margin-top:8px">Tutor<select id="tsel">${S.tutores.map(t=>`<option value="${t.id}" ${t.id===S.tutorVista?'selected':''}>${esc(t.nombre)}</option>`).join('')}</select></label></div>`}
@@ -528,7 +545,7 @@ function mVisita(pre={}){modal(`<h2>Agendar visita</h2><form id="fVis" class="f"
  <label class="l">Motivo<input id="v_m" type="text" value="${esc(pre.motivo||'')}" placeholder="Ej.: vacuna anual, control"></label>
  <div class="mdacts"><button type="button" class="btn" data-close>Cancelar</button><button class="btn p" type="submit">Agendar</button></div></form>`)}
 
-function mPaciente(edit){const p=edit?pac(V.pac):{especie:'Perro',sexo:'Hembra',repro:'Entera',extra:{},pesos:[]};const t=edit?tut(p.tutorId):{};
+function mPaciente(edit){FOTO_TMP=undefined;const p=edit?pac(V.pac):{especie:'Perro',sexo:'Hembra',repro:'Entera',extra:{},pesos:[]};const t=edit?tut(p.tutorId):{};
  modal(`<h2>${edit?'Editar ficha':'Nuevo paciente'}</h2><form id="fPac" class="f">
  ${edit?'':`<label class="l">Tutor<select id="n_tsel"><option value="">Tutor nuevo</option>${S.tutores.map(x=>`<option value="${x.id}">${esc(x.nombre)}</option>`).join('')}</select></label>`}
  <fieldset id="tutBox" style="border:1px solid var(--line);border-radius:14px;padding:12px;display:grid;gap:12px"><legend style="font-weight:700;padding:0 6px">Tutor</legend>
@@ -545,6 +562,9 @@ function mPaciente(edit){const p=edit?pac(V.pac):{especie:'Perro',sexo:'Hembra',
  <label class="l">Alergias y reacciones<input id="n_a" type="text" value="${esc(p.alergias||'')}" placeholder="Ninguna conocida"></label>
  <label class="l">Enfermedades crónicas y tratamientos<input id="n_cr" type="text" value="${esc(p.cronicas)}"></label>
  <label class="l">Nota fijada <span>se ve siempre arriba de la ficha</span><input id="n_al" type="text" value="${esc(p.alerta)}" placeholder="Ej.: agresivo al manejo"></label>
+ <div class="l" style="display:grid;gap:8px;font-size:14px;font-weight:600">Foto <div class="fprev"><span id="n_fprev">${p.foto?`<img alt="" src="${p.foto}">`:`<span class="ph0">${ic(p.especie)}</span>`}</span><label class="btn sm">${p.foto?'Cambiar foto':'Agregar foto'}<input id="n_foto" type="file" accept="image/*" hidden></label>${p.foto?'<button type="button" class="btn sm" data-act="fotoOff">Quitar foto</button>':''}</div></div>
+ <div class="l" style="display:grid;gap:8px;font-size:14px;font-weight:600">Características <span style="color:var(--mut);font-weight:500">toca las que apliquen</span><div class="chips">${CARAC.concat((p.carac||[]).filter(c=>!CARAC.includes(c))).map(c=>`<label><input type="checkbox" class="n_car" value="${esc(c)}" ${(p.carac||[]).includes(c)?'checked':''}>${esc(c)}</label>`).join('')}</div></div>
+ <label class="l">Otras características <span>opcional</span><input id="n_cn" type="text" value="${esc(p.caracNota)}" placeholder="Ej.: le gusta el churu de atún, se esconde bajo la cama"></label>
  <div id="extraBox" class="f2"></div>
  <div class="mdacts"><button type="button" class="btn" data-close>Cancelar</button><button class="btn p" type="submit">Guardar</button></div></form>`);
  const ex=()=>{const e=val('n_e');$('#extraBox').innerHTML=(EXTRA[e]||[]).map(([k,l,ty])=>`<label class="l">${l}<input id="x_${k}" type="${ty}" value="${esc(p.extra?.[k])}"></label>`).join('')};ex();$('#n_e').addEventListener('change',ex);
@@ -644,7 +664,7 @@ function mVer(id){const r=S.recetas.find(x=>x.id===id);const I=recInfo(r);
 /* EVENTS */
 $('#rVet').addEventListener('click',()=>{S.rol='vet';V={...V,view:'hoy',pac:null,tab:'historial'};save();render()});
 $('#rTut').addEventListener('click',()=>{S.rol='tutor';PV={pet:null,tab:'resumen'};if(!tut(S.tutorVista)&&S.tutores[0])S.tutorVista=S.tutores[0].id;V={...V,view:'tinicio',pac:null,tab:'historial'};save();render()});
-document.addEventListener('click',e=>{const el=e.target.closest('[data-nav],[data-rango],[data-act],[data-pac],[data-tpac],[data-tab],[data-vfil],[data-atender],[data-ver],[data-send],[data-close],[data-additem],[data-delitem],[data-agvac],[data-confirm],[data-ovbg],[data-ppet],[data-ptab],[data-ics],[data-calc],[data-close2],[data-delh],[data-delmed],[data-copy],[data-vertut]');if(!el)return;const d=el.dataset;
+document.addEventListener('click',e=>{const el=e.target.closest('[data-nav],[data-rango],[data-act],[data-pac],[data-tpac],[data-tab],[data-vfil],[data-atender],[data-ver],[data-send],[data-close],[data-additem],[data-delitem],[data-agvac],[data-confirm],[data-ovbg],[data-ppet],[data-ptab],[data-ics],[data-calc],[data-close2],[data-delh],[data-delmed],[data-copy],[data-vertut],[data-verfoto]');if(!el)return;const d=el.dataset;
  if('ovbg'in d){if(e.target===el){el.parentElement.id==='ovl2'?close2():close()}return}
  if('close2'in d)return close2();
  if('close'in d)return close();
@@ -655,6 +675,7 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-nav],[dat
  if(d.delh){if(el.dataset.sure){const h=S.historial.find(x=>x.id===d.delh);if(h){S.historial=S.historial.filter(x=>x!==h);if(h.audioId){IDB.del(h.audioId).catch(()=>{});if(CL.ses&&h.subido)CL.req(audPath(h.audioId),{method:'DELETE'}).catch(()=>{})}save();render();toast('Nota eliminada')}}else{el.dataset.sure=1;el.textContent='Sí, eliminar';el.classList.add('a')}return}
  if(d.delmed){S.meds.splice(Number(d.delmed),1);save();render();return}
  if(d.copy){navigator.clipboard?.writeText(d.copy).then(()=>toast('Enlace copiado'),()=>toast('No se pudo copiar'));return}
+ if(d.verfoto){const p=pac(d.verfoto);if(p&&p.foto)modal(`<h2>${esc(p.nombre)}</h2><img alt="Foto de ${esc(p.nombre)}" src="${p.foto}" style="width:100%;border-radius:16px;display:block"><div class="mdacts"><button type="button" class="btn" data-close>Cerrar</button></div>`);return}
  if(d.vertut){S.rol='tutor';S.tutorVista=d.vertut;PV={pet:null,tab:'resumen'};save();render();scrollTo(0,0);return}
  if(d.nav){V.view=d.nav;V.pac=null;V.tab='historial';render();scrollTo(0,0)}
  else if(d.rango){V.rango=d.rango;render()}
@@ -679,6 +700,7 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-nav],[dat
    if(c.h>0)it.querySelector('.i_frec').value='cada '+nf(c.h,1)+' horas';if(c.dias>0)it.querySelector('.i_dur').value=nf(c.dias,0)+' días';
    const mi=it.querySelector('.i_med');if(!mi.value.trim()&&val('k_med')){mi.value=val('k_med');mi.dispatchEvent(new Event('input',{bubbles:true}))}close2();toast('Dosis agregada a la receta')}
   else if(a==='naudio')mAudio();
+  else if(a==='fotoOff'){FOTO_TMP='';$('#n_fprev').innerHTML=`<span class="ph0">${ic(val('n_e'))}</span>`;el.remove()}
   else if(a==='recGo'){if(REC&&REC.mr.state==='recording')REC.mr.stop();else{stopRec();recStart()}}
   else if(a==='recSave'){if(REC&&REC.mr.state==='recording'){toast('Detén la grabación primero');return}if(!REC||!REC.blob){toast('Graba el audio primero');return}
    const id=uid(),r=REC;IDB.put(id,r.blob).then(()=>{S.historial.push({id:uid(),pacId:V.pac,fecha:today(),motivo:'Nota de audio',audioId:id,dur:r.dur,anam:'',examen:{},dx:'',tto:val('au_t'),visible:false,prox:'',subido:false});REC=null;save();close();V.tab='historial';render();toast('Nota de audio guardada')}).catch(()=>toast('No se pudo guardar el audio en este dispositivo'))}
@@ -701,6 +723,7 @@ document.addEventListener('input',e=>{if(/^k_/.test(e.target.id)){if(e.target.id
  if(e.target.classList.contains('i_med')){const w=e.target.closest('.item').querySelector('.abx');const v=e.target.value.toLowerCase();w.hidden=!ABX.some(a=>v.includes(a))}});
 document.addEventListener('change',e=>{const id=e.target.id;
  if(/^k_/.test(id))calcRun();
+ if(id==='upFoto'||id==='n_foto'){const f=e.target.files[0];e.target.value='';if(!f)return;fotoFile(f).then(u=>{if(id==='n_foto'){FOTO_TMP=u;$('#n_fprev').innerHTML=`<img alt="" src="${u}">`}else{const p=pac(V.pac);p.foto=u;save();render();toast('Foto guardada')}}).catch(()=>toast('No se pudo leer esa imagen'));return}
  if(id==='r_pac'){$('#libBox').style.display=e.target.value?'none':'grid'}
  if(id==='tsel'){S.tutorVista=e.target.value;PV={pet:null,tab:'resumen'};save();render()}
  if(id==='upB'){const f=e.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{try{const j=JSON.parse(rd.result);const d=j&&j.app==='appvet'?j.datos:null;if(!d||!d.perfil||!Array.isArray(d.pacientes))throw 0;pendingRestore={datos:d,audios:j.audios||{}};
@@ -715,7 +738,7 @@ document.addEventListener('submit',e=>{e.preventDefault();const f=e.target;
   if(!tid||edit){const td={nombre:val('n_tn'),rut:val('n_tr'),tel:val('n_tt'),correo:val('n_tc'),dir:val('n_td'),comuna:val('n_tco'),indic:val('n_ti')};if(!edit&&!td.nombre){toast('Falta el nombre del tutor');return}
    if(edit)Object.assign(tut(tid),td);else{tid=uid();S.tutores.push({id:tid,...td})}}
   const e2=val('n_e');const extra={};(EXTRA[e2]||[]).forEach(([k])=>{const v=val('x_'+k);if(v)extra[k]=v});
-  const data={nombre:val('n_n'),especie:e2,raza:val('n_r'),sexo:val('n_s'),repro:val('n_re'),nac:val('n_na'),color:val('n_c'),chip:val('n_ch'),alergias:val('n_a')||'Ninguna conocida',cronicas:val('n_cr'),alerta:val('n_al'),extra};
+  const data={nombre:val('n_n'),especie:e2,raza:val('n_r'),sexo:val('n_s'),repro:val('n_re'),nac:val('n_na'),color:val('n_c'),chip:val('n_ch'),alergias:val('n_a')||'Ninguna conocida',cronicas:val('n_cr'),alerta:val('n_al'),extra,carac:[...document.querySelectorAll('.n_car:checked')].map(c=>c.value),caracNota:val('n_cn')};if(FOTO_TMP!==undefined)data.foto=FOTO_TMP;
   const kg=parseFloat(val('n_p').replace(',','.'));
   if(edit){const p=pac(V.pac);Object.assign(p,data);if(kg&&(!p.pesos.length||p.pesos[p.pesos.length-1].kg!==kg))p.pesos.push({f:today(),kg})}
   else{const id=uid();S.pacientes.push({id,tutorId:tid,...data,pesos:kg?[{f:today(),kg}]:[]});V.pac=id;if(!S.tutorVista)S.tutorVista=tid}
