@@ -123,13 +123,13 @@ textarea{min-height:76px;resize:vertical}
 .exs{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:2px 12px}
 .sheet{background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cg fill='%23fde9d6'%3E%3Cg transform='rotate(35 40 40)'%3E%3Crect x='28' y='37' width='24' height='6' rx='3'/%3E%3Ccircle cx='28' cy='36' r='4'/%3E%3Ccircle cx='28' cy='44' r='4'/%3E%3Ccircle cx='52' cy='36' r='4'/%3E%3Ccircle cx='52' cy='44' r='4'/%3E%3C/g%3E%3Ccircle cx='105' cy='100' r='6'/%3E%3Ccircle cx='97' cy='92' r='2.5'/%3E%3Ccircle cx='102' cy='88' r='2.5'/%3E%3Ccircle cx='108' cy='88' r='2.5'/%3E%3Ccircle cx='113' cy='92' r='2.5'/%3E%3C/g%3E%3C/svg%3E");color:#111;border:1px solid #eadfd6;border-radius:6px;padding:16px 14px 14px;font:13px/1.45 Arial,Helvetica,sans-serif;max-width:440px;margin:0 auto;box-shadow:0 4px 18px rgba(0,0,0,.08)}
 .sheet .shd{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
-.sheet .sname{color:#902878}
+.sheet .sname{color:var(--sm,#902878)}
 .sheet .n1{font-size:17px;line-height:1.2}
 .sheet .n2{font-size:14px;margin-top:2px}
 .sheet .n3{font-size:12px}
 .sheet .ct{margin-top:8px;font-size:13px;display:grid;gap:3px;overflow-wrap:anywhere}
 .sheet .slogo{width:118px;height:88px;object-fit:contain;flex:none}
-.sheet .sbox{background:#fcd8bc;border-radius:12px;padding:7px 7px 1px;margin:10px 0 0}
+.sheet .sbox{background:var(--sb,#fcd8bc);border-radius:12px;padding:7px 7px 1px;margin:10px 0 0}
 .sheet .srow{background:#fff;border-radius:9px;padding:5px 8px;margin-bottom:6px;display:flex;gap:8px}
 .sheet .srow span{flex:1;display:flex;gap:3px;min-width:0}
 .sheet .srow b{font-weight:400;white-space:nowrap}
@@ -147,6 +147,11 @@ textarea{min-height:76px;resize:vertical}
 .sheet .sig img{width:170px;height:122px;object-fit:contain;display:block;margin:0 auto -26px;position:relative}
 .sheet .sig div{border-top:1px solid #666;padding-top:3px}
 .imgs{display:flex;gap:16px;flex-wrap:wrap}
+.temas{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.tema{display:flex;align-items:center;gap:4px;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 12px 6px 8px;font-size:14px;cursor:pointer;color:var(--ink);min-height:38px}
+.tema i{width:16px;height:16px;border-radius:50%;display:inline-block;border:1px solid rgba(0,0,0,.08)}
+.tema i+i{margin-left:-8px;margin-right:4px}
+.tema.on{border:2px solid var(--ink);font-weight:700}
 .imgs figure{margin:0;display:grid;gap:6px;justify-items:start}
 .imgs img{width:120px;height:90px;object-fit:contain;border:1px solid var(--line);border-radius:10px;background:#fff}
 .ov.l2{z-index:25}
@@ -262,8 +267,14 @@ const firma=()=>S.perfil.firma||null;
 /* Las imágenes con transparencia se ven con fondo negro en algunos visores de PDF (WhatsApp, vista previa de Android).
    Para el PDF se aplanan sobre blanco y se insertan como JPG. */
 const FLAT={};
+/* Colores del talonario: m = texto y líneas, b = recuadro de datos, f = huellas del fondo */
+const TEMAS={morado:{n:'Morado',m:'#902878',b:'#fcd8bc',f:'#fdeee0'},azul:{n:'Azul',m:'#1f5fa8',b:'#d6e6f7',f:'#eef5fc'},turquesa:{n:'Turquesa',m:'#0f7c86',b:'#cdeef0',f:'#ecf8f9'},verde:{n:'Verde',m:'#2e7d5b',b:'#d5eedf',f:'#eef8f1'},coral:{n:'Coral',m:'#b8443a',b:'#f9d9d3',f:'#fdf0ed'},grafito:{n:'Grafito',m:'#3d4451',b:'#e2e5ea',f:'#f3f4f6'}};
+const tema=()=>TEMAS[S.perfil.tema]||TEMAS.morado;
+const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+const logoSrc=()=>S.perfil.logo||LOGO;
+let PAT=null;const sheetPat=c=>{if(PAT===null){PAT='';for(const ss of document.styleSheets){try{for(const r of ss.cssRules)if(r.selectorText==='.sheet'&&r.style.backgroundImage)PAT=r.style.backgroundImage}catch(e){}}}return PAT?PAT.replace(/(%23|#)fde9d6/i,'%23'+c.slice(1)):''};
 function onWhite(src){return new Promise(ok=>{const img=new Image();img.onload=()=>{const c=document.createElement('canvas');c.width=img.width;c.height=img.height;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0);ok(c.toDataURL('image/jpeg',.92))};img.onerror=()=>ok(null);img.src=src})}
-async function flatten(){if(!FLAT.logo)FLAT.logo=await onWhite(LOGO);for(const k of['firma','timbre']){const v=S.perfil[k];if(v&&FLAT[k+'_src']!==v){const j=await onWhite(v);FLAT[k+'_src']=v;FLAT[k]=j}}}
+async function flatten(){const lg=logoSrc();if(FLAT.logo_src!==lg){FLAT.logo=await onWhite(lg);FLAT.logo_src=lg}for(const k of['firma','timbre']){const v=S.perfil[k];if(v&&FLAT[k+'_src']!==v){const j=await onWhite(v);FLAT[k+'_src']=v;FLAT[k]=j}}}
 const flatImg=k=>{const v=S.perfil[k];return v&&FLAT[k+'_src']===v&&FLAT[k]?[FLAT[k],'JPEG']:v?[v,'PNG']:null};
 
 /* NUBE: cliente mínimo de Supabase (auth, base de datos y archivos) */
@@ -298,10 +309,13 @@ function mContratar(){const c=(LIC.d&&LIC.d.contacto)||{};const em=CL.ses?CL.ses
  modal(`<h2>Activar AlmaVet</h2>${c.precio?`<p>${esc(c.precio)}</p>`:''}<p class="sub">Escríbenos y te habilitamos apenas recibamos el pago. No pierdes nada de lo que ya registraste.</p>
  <div class="mdacts">${c.contacto_correo?`<a class="btn" href="mailto:${esc(c.contacto_correo)}?subject=${encodeURIComponent('Activar AlmaVet')}&body=${encodeURIComponent(msg)}">Escribir correo</a>`:''}${c.contacto_wa?`<a class="btn p" target="_blank" rel="noopener" href="https://wa.me/${phone(c.contacto_wa)}?text=${encodeURIComponent(msg)}">Escribir por WhatsApp</a>`:''}${!c.contacto_wa&&!c.contacto_correo?'<button type="button" class="btn p" data-close>Entendido</button>':''}</div>
  <p class="sub" style="margin-top:12px">Si ya pagaste, toca <button type="button" class="btn sm" data-act="licReload">Revisar mi plan</button></p>`)}
-function vLogin(){return `<div style="max-width:420px;margin:28px auto 0"><h1>Bienvenida a AlmaVet</h1><p class="sub">Entra con el correo que registraste. Si es tu primera vez, escribe tu correo y una clave nueva y toca Crear cuenta.</p>
- <form id="fLogin" class="f"><label class="l">Correo<input id="lg_e" type="email" autocomplete="username" value="${esc(S.perfil.correo)}"></label><label class="l">Clave<input id="lg_p" type="password" autocomplete="current-password"></label>
- <div class="acts"><button class="btn p" type="submit">Entrar</button><button type="button" class="btn" data-act="signup">Crear cuenta</button></div></form>
- <p class="sub" style="margin-top:18px">¿Aún no tienes acceso? Pide tu prueba gratis de 7 días a quien te recomendó AlmaVet.</p></div>`}
+let LMODE='in';
+function doSignup(){const em=val('lg_e'),pw=$('#lg_p').value;if(!em||!pw){toast('Escribe correo y clave');return}CL.auth('signup?redirect_to='+encodeURIComponent(location.origin+location.pathname),{email:em,password:pw}).then(async j=>{if(j.access_token){CL.set(j);await LIC.fetch();V.view='hoy';render();pull();toast('Cuenta creada')}else toast('Te enviamos un correo para confirmar la cuenta. Confírmalo y luego toca Entrar.')}).catch(e=>toast(SUPAERR(e.message)))}
+function vLogin(){const up=LMODE==='up';return `<div style="max-width:420px;margin:28px auto 0"><h1>${up?'Crear tu cuenta':'Bienvenida a AlmaVet'}</h1><p class="sub">${up?'Usa el correo que registraste para tu prueba y elige una clave nueva de al menos 6 caracteres.':'Entra con tu correo y tu clave.'}</p>
+ <form id="fLogin" class="f" data-mode="${LMODE}"><label class="l">Correo<input id="lg_e" type="email" autocomplete="username" value="${esc(S.perfil.correo)}"></label><label class="l">${up?'Clave nueva':'Clave'}<input id="lg_p" type="password" autocomplete="${up?'new-password':'current-password'}" minlength="6"></label>
+ <div class="acts"><button class="btn p" type="submit">${up?'Crear cuenta':'Entrar'}</button></div></form>
+ <p class="sub" style="margin-top:18px">${up?'¿Ya tienes cuenta? <button type="button" class="btn sm" data-act="lmode" data-m="in">Entrar</button>':'¿Primera vez en AlmaVet? <button type="button" class="btn sm" data-act="lmode" data-m="up">Crear cuenta</button>'}</p>
+ ${up?'':'<p class="sub">¿Aún no tienes acceso? Pide tu prueba gratis de 7 días a quien te recomendó AlmaVet.</p>'}</div>`}
 let ADM=null;
 async function admLoad(){try{const r=await CL.req('/rest/v1/rpc/admin_licencias',{method:'POST',body:'{}'});ADM=await r.json()}catch(e){ADM=ADM||[];toast('No se pudo cargar la lista. Revisa la conexión.')}if(V.view==='admin')render()}
 function admEstado(l){const n=l.vence?diff(l.vence,LIC.hoy()):null;if(n!==null&&n<0)return['a',(l.plan==='prueba'?'Prueba vencida':'Vencido')+' el '+fmt(l.vence)];
@@ -325,12 +339,12 @@ async function admAct(a,em){const l=(ADM||[]).find(x=>x.email===em);if(!l)return
  await CL.req('/rest/v1/licencias?email=eq.'+encodeURIComponent(em),{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify(ch)});toast('Listo');admLoad()}
 let SURE='';const confirmTwice=k=>{if(SURE===k){SURE='';return true}SURE=k;toast('Toca de nuevo para confirmar');setTimeout(()=>{if(SURE===k)SURE=''},4000);return false};
 /* Con el plan vencido se puede mirar y descargar, pero no crear ni editar */
-const RO_ACTS=['nvisita','npac','editpac','nconsulta','nvac','nreceta','nexam','nrecL','nexamL','naudio','kSave','tokOn','restoreOk','delT','delF','vaciar','reset','vaciarOk','resetOk','recGo','recSave','fotoOff'];
+const RO_ACTS=['nvisita','npac','editpac','nconsulta','nvac','nreceta','nexam','nrecL','nexamL','naudio','kSave','tokOn','restoreOk','delT','delF','vaciar','reset','vaciarOk','resetOk','recGo','recSave','fotoOff','tema','delL'];
 const RO_SEL='[data-confirm],[data-atender],[data-agvac],[data-delh],[data-delmed],'+RO_ACTS.map(a=>`[data-act="${a}"]`).join(',');
 const RO_FORMS=['fVis','fPac','fCon','fVac','fRec','fPerfil'];
 document.addEventListener('click',e=>{if(PTOK||LIC.ok())return;const el=e.target.closest(RO_SEL);if(!el)return;e.preventDefault();e.stopImmediatePropagation();close();mContratar()},true);
 document.addEventListener('submit',e=>{if(PTOK||LIC.ok()||!RO_FORMS.includes(e.target.id))return;e.preventDefault();e.stopImmediatePropagation();close();mContratar()},true);
-document.addEventListener('change',e=>{if(PTOK||LIC.ok()||!['upF','upT','upB','upFoto'].includes(e.target.id))return;e.stopImmediatePropagation();e.target.value='';mContratar()},true);
+document.addEventListener('change',e=>{if(PTOK||LIC.ok()||!['upF','upT','upB','upFoto','upL'].includes(e.target.id))return;e.stopImmediatePropagation();e.target.value='';mContratar()},true);
 let pushT=null,cloudSt='',pendingCloud=null;
 const hora=ts=>new Date(ts).toLocaleString('es-CL',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
 function cloudHtml(){if(!CL.on()||!CL.ses)return'';const m={ok:['ok','Respaldado en la nube'+(S.subido?' · '+hora(S.subido):'')],sync:['','Guardando en la nube…'],err:['err','Sin conexión: se respalda solo al volver internet']}[cloudSt]||['','Respaldo online activo'];return `<div class="cloud" data-cloud><i class="${m[0]}"></i>${esc(m[1])}</div>`}
@@ -534,6 +548,9 @@ function vPerfil(){const p=S.perfil;return `<h1>Perfil y recetario</h1>${licLine
  <h2>Timbre y firma</h2><p class="sub" style="margin:0">Sube la imagen de la firma y el timbre (PNG con fondo transparente o foto sobre fondo blanco). En el PDF se ponen siempre sobre fondo blanco para que no se vean negros al abrirlos en WhatsApp.</p>
  <div class="imgs"><figure>${firma()?`<img alt="Firma y timbre" src="${firma()}" style="width:180px;height:130px">`:'<div class="empty" style="width:180px;height:130px;padding:8px;font-size:13px;display:grid;place-items:center">Falta la firma y el timbre</div>'}<span class="tag ${firma()?'ok':'a'}">Firma y timbre</span><label class="btn sm">Subir imagen<input id="upF" type="file" accept="image/*" hidden></label>${p.firma?'<button type="button" class="btn sm" data-act="delF">Quitar</button>':''}</figure>
  <figure>${timbre()?`<img alt="Timbre" src="${timbre()}">`:'<div class="empty" style="width:120px;height:90px;padding:8px;font-size:12px;display:grid;place-items:center">Sin timbre aparte</div>'}<span class="tag m">Timbre aparte, opcional</span><label class="btn sm">Subir timbre<input id="upT" type="file" accept="image/*" hidden></label>${p.timbre?'<button type="button" class="btn sm" data-act="delT">Quitar</button>':''}</figure></div>
+ <h2>Logo y colores del talonario</h2><p class="sub" style="margin:0">Si no subes un logo, se usa el de AlmaVet. El color se aplica a las recetas y órdenes de exámenes.</p>
+ <div class="imgs"><figure><img alt="Logo" src="${logoSrc()}"><span class="tag ${p.logo?'ok':'m'}">${p.logo?'Tu logo':'Logo por defecto'}</span><label class="btn sm">Subir logo<input id="upL" type="file" accept="image/*" hidden></label>${p.logo?'<button type="button" class="btn sm" data-act="delL">Usar el de AlmaVet</button>':''}</figure></div>
+ <div class="temas" role="group" aria-label="Color del talonario">${Object.entries(TEMAS).map(([k,t])=>`<button type="button" class="tema${tema()===t?' on':''}" data-act="tema" data-t="${k}" aria-pressed="${tema()===t}"><i style="background:${t.m}"></i><i style="background:${t.b}"></i>${t.n}</button>`).join('')}</div>
  <div class="mdacts" style="justify-content:flex-start"><button class="btn p" type="submit">Guardar datos</button></div></form>
  ${LIC.admin()?'<h2>Administración</h2><p class="sub">Registra clientas, revisa sus pruebas y activa la versión full.</p><div class="acts"><button type="button" class="btn p" data-act="admin">Ver clientas</button></div>':''}
  <h2>Respaldo online</h2>${!CL.on()?'<div class="note">El respaldo online todavía no está conectado. Mientras tanto, descarga el respaldo en archivo de más abajo.</div>':CL.ses?`<p class="sub">Conectada como <b>${esc(CL.ses.email)}</b>. Cada cambio se guarda solo en la nube; si cambias de celular, entras con el mismo correo y recuperas todo.</p>${cloudHtml()}<div class="acts" style="margin-top:10px"><button type="button" class="btn p" data-act="pushNow">Respaldar ahora</button><button type="button" class="btn" data-act="pullNow">Traer datos de la nube</button><button type="button" class="btn" data-act="logout">Cerrar sesión</button></div>`:`<p class="sub">Entra con el correo de la app para guardar todo en la nube. Si es la primera vez, usa Crear cuenta y confirma el correo.</p>
@@ -548,7 +565,7 @@ function vPerfil(){const p=S.perfil;return `<h1>Perfil y recetario</h1>${licLine
 
 /* PORTAL DEL TUTOR: la misma vista sirve para el enlace real y para la vista previa de la veterinaria */
 function portalData(tid){const t=tut(tid);if(!t)return null;const pf=S.perfil;const T=today();
- return {vet:{nombre:pf.nombre,titulo:pf.titulo,tel:pf.tel,instagram:pf.instagram,correo:pf.correo},tutor:t.nombre.split(' ')[0],
+ return {vet:{logo:pf.logo||null,nombre:pf.nombre,titulo:pf.titulo,tel:pf.tel,instagram:pf.instagram,correo:pf.correo},tutor:t.nombre.split(' ')[0],
  mascotas:S.pacientes.filter(p=>p.tutorId===tid).map(p=>({id:p.id,nombre:p.nombre,foto:p.foto||'',especie:p.especie,raza:p.raza,sexo:p.sexo,repro:p.repro,nac:p.nac,peso:p.pesos.length?p.pesos[p.pesos.length-1].kg:'',alergias:p.alergias,cronicas:p.cronicas,
   historial:S.historial.filter(h=>h.pacId===p.id&&h.visible).sort((a,b)=>b.fecha.localeCompare(a.fecha)).map(h=>({fecha:h.fecha,motivo:h.motivo,dx:h.dx||'',tto:h.tto||'',com:h.com||'',prox:h.prox||''})),
   vacunas:S.vacunas.filter(v=>v.pacId===p.id).sort((a,b)=>a.proxima.localeCompare(b.proxima)).map(v=>({nombre:v.nombre,tipo:v.tipo,fecha:v.fecha,proxima:v.proxima})),
@@ -578,7 +595,7 @@ function vPortal(D){if(!D)return '<div class="empty" style="margin-top:20px">No 
 function tutorPick(){return `<div class="note" style="margin-top:14px">Vista previa: así ve el tutor su portal. <label class="l" style="margin-top:8px">Tutor<select id="tsel">${S.tutores.map(t=>`<option value="${t.id}" ${t.id===S.tutorVista?'selected':''}>${esc(t.nombre)}</option>`).join('')}</select></label></div>`}
 function vTutor(){return tutorPick()+vPortal(portalData(S.tutorVista))}
 let PD=null;
-function drawPortal(msg){$('#bname').textContent=PD&&PD.vet?PD.vet.nombre:'';$('#app').innerHTML=(msg||'')+vPortal(PD)+(PD&&PD.actualizado?`<p class="sample">Actualizado el ${esc(hora(PD.actualizado))}</p>`:'')}
+function drawPortal(msg){$('#blogo').src=PD&&PD.vet&&PD.vet.logo||LOGO;$('#bname').textContent=PD&&PD.vet?PD.vet.nombre:'';$('#app').innerHTML=(msg||'')+vPortal(PD)+(PD&&PD.actualizado?`<p class="sample">Actualizado el ${esc(hora(PD.actualizado))}</p>`:'')}
 async function portalMain(){localStorage.setItem('appvet.tutorToken',PTOK);document.querySelector('.role').hidden=true;$('#nav').hidden=true;$('#blogo').src=LOGO;
  const ck='appvet.portal.'+PTOK;try{PD=JSON.parse(localStorage.getItem(ck))}catch(e){PD=null}
  if(PD)drawPortal();else $('#app').innerHTML='<p class="sample">Cargando la ficha…</p>';
@@ -587,7 +604,7 @@ async function portalMain(){localStorage.setItem('appvet.tutorToken',PTOK);docum
   if(PD)localStorage.setItem(ck,JSON.stringify(PD));else localStorage.removeItem(ck);drawPortal()}
  catch(e){drawPortal(PD?'<div class="note" style="margin-top:14px">Sin conexión: estás viendo la última versión guardada.</div>':'<div class="note" style="margin-top:14px">No se pudo cargar la ficha. Revisa tu conexión.</div>')}}
 
-function render(){if(PTOK)return drawPortal();$('#blogo').src=LOGO;
+function render(){if(PTOK)return drawPortal();$('#blogo').src=logoSrc();
  if(CL.on()&&!CL.ses){$('#nav').hidden=true;document.querySelector('.role').hidden=true;$('#bname').textContent='';$('#app').innerHTML=vLogin();return}
  document.querySelector('.role').hidden=false;renderNav();$('#bname').textContent=S.perfil.nombre;let h;
  if(S.rol==='tutor')h=vTutor();
@@ -672,18 +689,18 @@ const posol=i=>{const a=[i.dosis,i.frec,i.via&&'vía '+i.via.toLowerCase(),i.dur
 const BR=[144,40,120];
 function sheetHtml(r){const I=recInfo(r),pf=S.perfil;const[yy,mm,dd]=r.fecha.split('-');
  const row=(pairs)=>`<div class="srow">${pairs.map(([l,v])=>`<span><b>${l}:</b><u>${esc(v)||'&nbsp;'}</u></span>`).join('')}</div>`;
- return `<div class="sheet"><div class="shd"><div class="sname"><div class="n1">${esc(pf.nombre)}</div><div class="n1">${esc(pf.titulo)}</div><div class="n2">Rut: ${esc(pf.rut)}</div>${pf.domicilio?`<div class="n3">${esc(pf.domicilio)}</div>`:''}
- <div class="ct">${pf.tel?`<div>☏ ${esc(pf.tel)}</div>`:''}${pf.instagram?`<div>◎ ${esc(pf.instagram)}</div>`:''}${pf.correo?`<div>✉ ${esc(pf.correo)}</div>`:''}</div></div><img class="slogo" alt="" src="${LOGO}"></div>
+ const T=tema(),bg=sheetPat(T.f);return `<div class="sheet" style="${bg?`background-image:${esc(bg)};`:''}--sm:${T.m};--sb:${T.b}"><div class="shd"><div class="sname"><div class="n1">${esc(pf.nombre)}</div><div class="n1">${esc(pf.titulo)}</div><div class="n2">Rut: ${esc(pf.rut)}</div>${pf.domicilio?`<div class="n3">${esc(pf.domicilio)}</div>`:''}
+ <div class="ct">${pf.tel?`<div>☏ ${esc(pf.tel)}</div>`:''}${pf.instagram?`<div>◎ ${esc(pf.instagram)}</div>`:''}${pf.correo?`<div>✉ ${esc(pf.correo)}</div>`:''}</div></div><img class="slogo" alt="" src="${logoSrc()}"></div>
  <div class="sbox">${row([['Nombre Paciente',I.nombre]])}${row([['Especie',I.especie],['Sexo',I.sexo]])}${row([['Raza',I.raza],['Peso',I.peso],['Edad',I.edad]])}${row([['Nombre Propietario',I.tutor]])}</div>
  <div class="srx"><span>${r.tipo==='receta'?'Rp:':'Exámenes:'}</span><small>${r.retenida?'RECETA RETENIDA':''}</small></div>
  <div class="sbody">${r.tipo==='receta'?r.items.map((i,n)=>`<p><b>${n+1}. ${esc(i.med)}</b><br>${esc(posol(i))}</p>`).join(''):`<ul>${r.examenes.concat(r.otro?[r.otro]:[]).map(e=>`<li>${esc(e)}</li>`).join('')}</ul>${r.sospecha?`<p><b>Sospecha diagnóstica:</b> ${esc(r.sospecha)}</p>`:''}`}${r.indic?`<p><b>Indicaciones:</b> ${esc(r.indic)}</p>`:''}</div>
  <div class="sft"><div class="sdate">Fecha: ${dd} / ${mm} / ${yy}</div>${timbre()?`<img class="t" alt="Timbre" src="${timbre()}">`:''}<div class="sig">${firma()?`<img alt="Firma y timbre" src="${firma()}">`:'<div style="height:96px;border:0"></div>'}<div>Firma y Timbre<br>Médico Veterinario</div></div></div></div>`}
-function pdfBg(d){const W=140,H=216;d.setFillColor(255,255,255);d.rect(0,0,W,H,'F');let s=7;const rnd=()=>(s=s*16807%2147483647)/2147483647;d.setFillColor(253,238,224);d.setDrawColor(253,238,224);
+function pdfBg(d){const W=140,H=216;d.setFillColor(255,255,255);d.rect(0,0,W,H,'F');let s=7;const rnd=()=>(s=s*16807%2147483647)/2147483647;const F=rgb(tema().f);d.setFillColor(...F);d.setDrawColor(...F);
  const sigArea=(x,y)=>x>40&&y>142||x>78&&y<46;
  for(let gy=-6;gy<H+10;gy+=26)for(let gx=-6;gx<W+10;gx+=26){const x=gx+rnd()*10,y=gy+rnd()*10,a=rnd()*Math.PI,L=7+rnd()*3,dx=Math.cos(a)*L/2,dy=Math.sin(a)*L/2,px=-Math.sin(a)*1.1,py=Math.cos(a)*1.1;
   if(!sigArea(x,y)){d.setLineWidth(1.7);d.setLineCap('round');d.line(x-dx,y-dy,x+dx,y+dy);[[x-dx,y-dy],[x+dx,y+dy]].forEach(([cx,cy])=>{d.circle(cx+px,cy+py,1.15,'F');d.circle(cx-px,cy-py,1.15,'F')})}
   const qx=x+13*(rnd()-.5)+6,qy=y+12;if(sigArea(qx,qy))continue;d.circle(qx,qy,1.5,'F');[[-1.9,-1.6],[-.65,-2.6],[.65,-2.6],[1.9,-1.6]].forEach(([ox,oy])=>d.circle(qx+ox,qy+oy,.6,'F'))}}
-function pdfBlob(r){const J=window.jspdf&&window.jspdf.jsPDF;if(!J)return null;const I=recInfo(r),pf=S.perfil;
+function pdfBlob(r){const J=window.jspdf&&window.jspdf.jsPDF;if(!J)return null;const I=recInfo(r),pf=S.perfil;const BR=rgb(tema().m);
  const d=new J({unit:'mm',format:[140,216]});const W=140;pdfBg(d);
  d.setTextColor(...BR);d.setFont('helvetica','normal');d.setFontSize(15);d.text(pf.nombre,6,11);d.text(pf.titulo,6,17.5);d.setFontSize(12);d.text('Rut: '+pf.rut,6,23);let y=23;
  if(pf.domicilio){d.setFontSize(9.5);y+=4.6;d.text(pf.domicilio,6,y)}
@@ -691,8 +708,8 @@ function pdfBlob(r){const J=window.jspdf&&window.jspdf.jsPDF;if(!J)return null;c
  [[pf.tel,'tel'],[pf.instagram,'ig'],[pf.correo,'mail']].forEach(([v,k])=>{if(!v)return;const ix=7.2,iy=y-3.4;
   if(k==='tel'){d.roundedRect(ix+.6,iy-.4,2.6,4.4,.5,.5)}else if(k==='ig'){d.roundedRect(ix,iy,3.8,3.8,1,1);d.circle(ix+1.9,iy+1.9,.9)}else{d.circle(ix+1.9,iy+1.9,1.9);d.line(ix+.9,iy+1.3,ix+1.9,iy+2.2);d.line(ix+1.9,iy+2.2,ix+2.9,iy+1.3)}
   d.text(v,12.5,y);y+=7.3});
- try{if(FLAT.logo)d.addImage(FLAT.logo,'JPEG',84,4.5,50,37);else d.addImage(LOGO,'PNG',84,4.5,50,37)}catch(e){}
- const bt=Math.max(49.5,y-3);d.setFillColor(252,216,188);d.roundedRect(3.6,bt,132.9,40.8,3.5,3.5,'F');
+ try{if(FLAT.logo)d.addImage(FLAT.logo,'JPEG',84,4.5,50,37);else d.addImage(logoSrc(),'PNG',84,4.5,50,37)}catch(e){}
+ const bt=Math.max(49.5,y-3);d.setFillColor(...rgb(tema().b));d.roundedRect(3.6,bt,132.9,40.8,3.5,3.5,'F');
   const rows=[[['Nombre Paciente',I.nombre,1]],[['Especie',I.especie,.52],['Sexo',I.sexo,.48]],[['Raza',I.raza,.45],['Peso',I.peso,.29],['Edad',I.edad,.26]],[['Nombre Propietario',I.tutor,1]]];
  d.setFontSize(10.5);d.setTextColor(0);d.setDrawColor(0);d.setLineWidth(.2);
  rows.forEach((cols,i)=>{const ry=bt+3.6+i*9.2;d.setFillColor(255,255,255);d.roundedRect(6.7,ry,126.3,7.3,2.2,2.2,'F');let x=8;const tw=123.5;
@@ -770,7 +787,8 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-nav],[dat
   else if(a==='contratar')mContratar();
   else if(a==='licReload'){LIC.fetch().then(()=>{close();render();toast(LIC.ok()?'Tu plan está activo':'Todavía no vemos el pago registrado')})}
   else if(a==='admin'){V.view='admin';ADM=null;render();scrollTo(0,0);admLoad()}
-  else if(a==='signup'){const em=val('lg_e'),pw=$('#lg_p').value;if(!em||!pw){toast('Escribe correo y clave');return}CL.auth('signup?redirect_to='+encodeURIComponent(location.origin+location.pathname),{email:em,password:pw}).then(async j=>{if(j.access_token){CL.set(j);await LIC.fetch();V.view='hoy';render();pull();toast('Cuenta creada')}else toast('Te enviamos un correo para confirmar la cuenta. Confírmalo y luego toca Entrar.')}).catch(e=>toast(SUPAERR(e.message)))}
+  else if(a==='lmode'){const em=val('lg_e');LMODE=el.dataset.m;render();if(em)$('#lg_e').value=em}
+  else if(a==='signup')doSignup();
   else if(a==='logout'){CL.set(null);LIC.d=null;localStorage.removeItem('appvet.lic');cloudSt='';render();toast('Sesión cerrada. Los datos siguen en este dispositivo.')}
   else if(a==='pushNow'){push().then(()=>toast(cloudSt==='ok'?'Respaldo listo':'No se pudo respaldar. Revisa la conexión.'))}
   else if(a==='pullNow'){pull()}
@@ -778,6 +796,8 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-nav],[dat
   else if(a==='useLocal'){pendingCloud=null;close();push().then(()=>toast('Datos de este dispositivo guardados en la nube'))}
   else if(a==='tokOn'||a==='tokOff'){const t=tut(pac(V.pac).tutorId);if(a==='tokOn'){t.token=newTok();save();push().then(()=>render());render()}else{const tk=t.token;delete t.token;save();render();CL.req('/rest/v1/portal?token=eq.'+encodeURIComponent(tk),{method:'DELETE'}).then(()=>toast('Enlace desactivado'),()=>toast('Se desactivará al volver la conexión'))}}
   else if(a==='backup'){backup()}else if(a==='restoreOk'){if(pendingRestore){const pr=pendingRestore;pendingRestore=null;Promise.all(Object.entries(pr.audios||{}).map(([k,v])=>fetch(v).then(r=>r.blob()).then(b=>IDB.put(k,b)).catch(()=>{}))).then(()=>{S=pr.datos;S.historial.forEach(h=>{if(h.audioId)h.subido=false});save();flatten();V.view='hoy';render();toast('Respaldo cargado')})}}
+  else if(a==='tema'){S.perfil.tema=el.dataset.t;save();render();toast('Color del talonario: '+tema().n)}
+  else if(a==='delL'){S.perfil.logo=null;save();flatten();render()}
   else if(a==='delT'){S.perfil.timbre=null;save();render()}else if(a==='delF'){S.perfil.firma=null;save();render()}
   else if(a==='vaciar'||a==='reset'){$('#confirmZone').innerHTML=`<div class="warn" style="margin-top:14px">${a==='vaciar'?'Se borrarán todos los pacientes, visitas y recetas.':'Se reemplazarán tus datos por los de ejemplo.'} <button type="button" class="btn sm a" data-act="${a}Ok">Sí, continuar</button></div>`}
   else if(a==='vaciarOk'){const pf=S.perfil;S={...seed(),tutores:[],pacientes:[],visitas:[],historial:[],vacunas:[],recetas:[],folio:1,ejemplo:false};S.perfil=pf;S.tutorVista='';save();render();toast('App en blanco')}
@@ -793,6 +813,7 @@ document.addEventListener('change',e=>{const id=e.target.id;
  if(id==='tsel'){S.tutorVista=e.target.value;PV={pet:null,tab:'resumen'};save();render()}
  if(id==='upB'){const f=e.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{try{const j=JSON.parse(rd.result);const d=j&&j.app==='appvet'?j.datos:null;if(!d||!d.perfil||!Array.isArray(d.pacientes))throw 0;pendingRestore={datos:d,audios:j.audios||{}};
   $('#restoreZone').innerHTML=`<div class="warn" style="margin-top:14px">Respaldo del ${esc(fmt(j.fecha))}: ${d.pacientes.length} pacientes y ${d.recetas.length} recetas. Reemplazará los datos actuales de este dispositivo. <button type="button" class="btn sm a" data-act="restoreOk">Sí, cargar</button></div>`}catch(err){toast('Ese archivo no es un respaldo de AlmaVet')}};rd.readAsText(f);e.target.value=''}
+ if(id==='upL'){const f=e.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{const img=new Image();img.onload=()=>{const c=document.createElement('canvas');const sc=Math.min(1,400/Math.max(img.width,img.height));c.width=Math.round(img.width*sc);c.height=Math.round(img.height*sc);c.getContext('2d').drawImage(img,0,0,c.width,c.height);S.perfil.logo=c.toDataURL('image/png');save();flatten();render();toast('Logo guardado')};img.src=rd.result};rd.readAsDataURL(f);e.target.value=''}
  if(id==='upT'||id==='upF'){const f=e.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{const img=new Image();img.onload=()=>{const c=document.createElement('canvas');const sc=Math.min(1,600/Math.max(img.width,img.height));c.width=img.width*sc;c.height=img.height*sc;const x=c.getContext('2d');if(!/png/i.test(f.type)){x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height)}x.drawImage(img,0,0,c.width,c.height);S.perfil[id==='upT'?'timbre':'firma']=c.toDataURL('image/png');save();flatten();render();toast('Imagen guardada')};img.src=rd.result};rd.readAsDataURL(f)}});
 document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if($('#ovl2').innerHTML)close2();else if($('#ovl').innerHTML)close()});
 document.addEventListener('submit',e=>{e.preventDefault();const f=e.target;
@@ -822,6 +843,7 @@ document.addEventListener('submit',e=>{e.preventDefault();const f=e.target;
    if(!r.items.length){toast('Agrega al menos un medicamento');return}r.retenida=$('#r_ret').checked}
   else{r.examenes=[...document.querySelectorAll('.r_ex:checked')].map(c=>c.value);r.otro=val('r_otro');r.sospecha=val('r_sos');if(!r.examenes.length&&!r.otro){toast('Marca al menos un examen');return}}
   S.recetas.push(r);save();if(V.view==='paciente')V.tab='recetas';render();mVer(r.id)}
+ if(f.id==='fLogin'&&f.dataset.mode==='up'){doSignup();return}
  if(f.id==='fLogin'){const em=val('lg_e'),pw=$('#lg_p').value;if(!em||!pw){toast('Escribe correo y clave');return}CL.auth('token?grant_type=password',{email:em,password:pw}).then(async j=>{CL.set(j);LIC.load();await LIC.fetch();V.view='hoy';render();toast('Sesión iniciada');pull()}).catch(e=>toast(AUTHERR(e.message)))}
  if(f.id==='fAdm'){const em=val('ad_e').toLowerCase(),n=Math.max(1,Number(val('ad_d'))||7);if(!em)return;
   CL.req('/rest/v1/licencias',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify({email:em,nombre:val('ad_n')||null,plan:'prueba',vence:addD(LIC.hoy(),n)})}).then(()=>{toast('Clienta registrada: ya puede crear su cuenta');admLoad()},e=>toast(/duplicate|23505/.test(e.message)?'Ese correo ya está registrado':'No se pudo registrar. Revisa la conexión.'))}
