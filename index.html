@@ -32,6 +32,7 @@ header.top .in{max-width:760px;margin:0 auto;padding:14px 16px;display:flex;gap:
 .brand img{width:46px;height:38px;object-fit:contain;background:#fff;border-radius:12px;padding:3px 4px}
 .brand small{display:block;font-size:12px;font-weight:600;opacity:.85;letter-spacing:0}
 .role{display:flex;background:rgba(255,255,255,.16);border-radius:999px;padding:3px}
+.role[hidden]{display:none}
 .role button{border:0;background:none;color:#fff;padding:8px 14px;border-radius:999px;min-height:38px;cursor:pointer;font-weight:600;font-size:14px}
 .role button.on{background:#fff;color:#902878}
 .sample{font-size:13px;color:var(--mut);margin:14px 0 0}
@@ -100,7 +101,7 @@ nav.tb .badge{position:absolute;margin-left:22px;margin-top:-4px;background:var(
 .f2{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
 label.l{display:grid;gap:4px;font-size:14px;font-weight:600}
 label.l span{color:var(--mut);font-weight:500}
-input[type=text],input[type=date],input[type=time],input[type=number],input[type=tel],input[type=email],select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-size:16px;min-height:46px}
+input[type=text],input[type=date],input[type=time],input[type=number],input[type=tel],input[type=email],input[type=password],select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-size:16px;min-height:46px}
 textarea{min-height:76px;resize:vertical}
 .ck{display:flex;gap:10px;align-items:center;font-weight:600;font-size:15px;min-height:44px}
 .ck input{width:22px;height:22px;accent-color:var(--pri)}
@@ -268,12 +269,64 @@ if(/access_token=|error_description=/.test(location.hash)){const h=new URLSearch
  if(at){try{const pl=JSON.parse(atob(at.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));CL.set({access_token:at,refresh_token:h.get('refresh_token'),expires_in:Number(h.get('expires_in'))||3600,user:{id:pl.sub,email:pl.email}})}catch(e){}}
  history.replaceState(null,'',location.pathname+location.search)}
 const AUTHERR=m=>/invalid login/i.test(m)?'Correo o clave incorrectos':/not confirmed/i.test(m)?'Falta confirmar el correo: revisa la bandeja de entrada':/already registered/i.test(m)?'Ese correo ya tiene cuenta: usa Entrar':/password/i.test(m)?'La clave debe tener al menos 6 caracteres':m;
+/* LICENCIAS: prueba gratis por días y versión full. La administradora registra correos y activa planes. */
+const LIC={d:null,
+ load(){try{const c=JSON.parse(localStorage.getItem('appvet.lic'));this.d=c&&CL.ses&&c.email===CL.ses.email?c:null}catch(e){this.d=null}},
+ async fetch(){if(!CL.on()||!CL.ses)return;try{const r=await CL.req('/rest/v1/rpc/mi_licencia',{method:'POST',body:'{}'});const j=await r.json();this.d={...j,email:CL.ses.email};localStorage.setItem('appvet.lic',JSON.stringify(this.d))}catch(e){}},
+ hoy(){const h=this.d&&this.d.hoy;return h&&h>today()?h:today()},
+ /* sin datos todavía (primera vez sin conexión) se deja usar; se corrige al volver internet */
+ ok(){if(!CL.on()||PTOK)return true;if(!CL.ses)return false;if(!this.d)return true;const l=this.d.lic;return!!l&&(!l.vence||l.vence>=this.hoy())},
+ dias(){const l=this.d&&this.d.lic;return l&&l.vence?diff(l.vence,this.hoy()):null},
+ admin(){return!!(this.d&&this.d.admin)}};
+const SUPAERR=m=>/database error saving new user|no habilitado/i.test(m)?'Ese correo no está habilitado. Pide tu prueba gratis para usar AlmaVet.':AUTHERR(m);
+function licBanner(){if(!CL.on()||!CL.ses||!LIC.d)return'';const l=LIC.d.lic,n=LIC.dias();
+ if(!LIC.ok())return `<div class="warn" style="margin-top:14px">${l&&l.plan==='prueba'?'Tu prueba gratis terminó.':l?'Tu plan venció.':'Tu cuenta no tiene un plan activo.'} Puedes seguir viendo tus fichas y descargar recetas y respaldos, pero para agendar, crear fichas o hacer recetas tienes que activar el plan. <button type="button" class="btn sm p" data-act="contratar">Activar plan</button></div>`;
+ if(l.plan==='prueba')return `<div class="note" style="margin-top:14px"><b>Prueba gratis:</b> ${n===0?'hoy es tu último día':'te quedan '+n+(n===1?' día':' días')} (hasta el ${esc(fmt(l.vence))}). <button type="button" class="btn sm p" data-act="contratar">Activar plan</button></div>`;
+ if(n!==null&&n<=7)return `<div class="note" style="margin-top:14px">Tu plan vence ${n===0?'hoy':'en '+n+(n===1?' día':' días')} (${esc(fmt(l.vence))}). <button type="button" class="btn sm p" data-act="contratar">Renovar</button></div>`;
+ return''}
+function mContratar(){const c=(LIC.d&&LIC.d.contacto)||{};const em=CL.ses?CL.ses.email:'';const msg=`Hola, quiero activar AlmaVet para la cuenta ${em}`;
+ modal(`<h2>Activar AlmaVet</h2>${c.precio?`<p>${esc(c.precio)}</p>`:''}<p class="sub">Escríbenos y te habilitamos apenas recibamos el pago. No pierdes nada de lo que ya registraste.</p>
+ <div class="mdacts">${c.contacto_correo?`<a class="btn" href="mailto:${esc(c.contacto_correo)}?subject=${encodeURIComponent('Activar AlmaVet')}&body=${encodeURIComponent(msg)}">Escribir correo</a>`:''}${c.contacto_wa?`<a class="btn p" target="_blank" rel="noopener" href="https://wa.me/${phone(c.contacto_wa)}?text=${encodeURIComponent(msg)}">Escribir por WhatsApp</a>`:''}${!c.contacto_wa&&!c.contacto_correo?'<button type="button" class="btn p" data-close>Entendido</button>':''}</div>
+ <p class="sub" style="margin-top:12px">Si ya pagaste, toca <button type="button" class="btn sm" data-act="licReload">Revisar mi plan</button></p>`)}
+function vLogin(){return `<div style="max-width:420px;margin:28px auto 0"><h1>Bienvenida a AlmaVet</h1><p class="sub">Entra con el correo que registraste. Si es tu primera vez, escribe tu correo y una clave nueva y toca Crear cuenta.</p>
+ <form id="fLogin" class="f"><label class="l">Correo<input id="lg_e" type="email" autocomplete="username" value="${esc(S.perfil.correo)}"></label><label class="l">Clave<input id="lg_p" type="password" autocomplete="current-password"></label>
+ <div class="acts"><button class="btn p" type="submit">Entrar</button><button type="button" class="btn" data-act="signup">Crear cuenta</button></div></form>
+ <p class="sub" style="margin-top:18px">¿Aún no tienes acceso? Pide tu prueba gratis de 7 días a quien te recomendó AlmaVet.</p></div>`}
+let ADM=null;
+async function admLoad(){try{const r=await CL.req('/rest/v1/rpc/admin_licencias',{method:'POST',body:'{}'});ADM=await r.json()}catch(e){ADM=ADM||[];toast('No se pudo cargar la lista. Revisa la conexión.')}if(V.view==='admin')render()}
+function admEstado(l){const n=l.vence?diff(l.vence,LIC.hoy()):null;if(n!==null&&n<0)return['a',(l.plan==='prueba'?'Prueba vencida':'Vencido')+' el '+fmt(l.vence)];
+ if(l.plan==='full')return['ok',l.vence?'Full hasta el '+fmt(l.vence):'Full sin término'];return['','Prueba: '+(n===0?'último día':n+(n===1?' día':' días'))+' (hasta '+fmt(l.vence)+')']}
+function vAdmin(){if(!LIC.admin())return vPerfil();const c=(LIC.d&&LIC.d.contacto)||{};
+ return `<h1>Clientas</h1><p class="sub">Registra el correo de cada clienta antes de que cree su cuenta. Cuando te pague, actívala con los botones.</p>
+ <form id="fAdm" class="f"><div class="f2"><label class="l">Correo de la clienta<input id="ad_e" type="email" required></label><label class="l">Nombre<input id="ad_n" type="text"></label><label class="l">Días de prueba<input id="ad_d" type="number" min="1" value="7"></label></div>
+ <div class="acts"><button class="btn p" type="submit">Registrar con prueba gratis</button></div></form>
+ <h2>Registradas</h2>${ADM===null?'<p class="sample">Cargando…</p>':ADM.length?ADM.map(l=>{const[c2,t]=admEstado(l);return `<div class="entry"><div class="eh"><h3>${esc(l.nombre||l.email)}</h3><span class="tag ${c2}">${esc(t)}</span></div>
+  <p class="sub" style="margin:4px 0">${esc(l.email)} · ${l.cuenta?'ya creó su cuenta':'aún no crea su cuenta'}</p>
+  <div class="acts"><button type="button" class="btn sm" data-adm="m1" data-em="${esc(l.email)}">Full +1 mes</button><button type="button" class="btn sm" data-adm="a1" data-em="${esc(l.email)}">Full +1 año</button><button type="button" class="btn sm" data-adm="inf" data-em="${esc(l.email)}">Full sin término</button><button type="button" class="btn sm" data-adm="p7" data-em="${esc(l.email)}">Prueba +7 días</button><button type="button" class="btn sm" data-adm="stop" data-em="${esc(l.email)}">Suspender</button><button type="button" class="btn sm" data-adm="del" data-em="${esc(l.email)}">Eliminar</button></div></div>`}).join(''):'<div class="empty">Todavía no hay clientas registradas.</div>'}
+ <h2>Datos para contratar</h2><p class="sub">Esto ven las clientas cuando tocan Activar plan.</p>
+ <form id="fAjustes" class="f"><div class="f2"><label class="l">WhatsApp de ventas<input id="aj_wa" type="tel" value="${esc(c.contacto_wa)}"></label><label class="l">Correo de ventas<input id="aj_c" type="email" value="${esc(c.contacto_correo)}"></label></div>
+ <label class="l">Precio o mensaje<input id="aj_p" type="text" placeholder="Ej: $9.990 al mes, transferencia o link de pago" value="${esc(c.precio)}"></label>
+ <div class="acts"><button class="btn p" type="submit">Guardar datos de contacto</button></div></form>`}
+async function admAct(a,em){const l=(ADM||[]).find(x=>x.email===em);if(!l)return;
+ if(a==='del'){if(!confirmTwice('del'+em))return;await CL.req('/rest/v1/licencias?email=eq.'+encodeURIComponent(em),{method:'DELETE'});toast('Clienta eliminada');return admLoad()}
+ const base=l.vence&&l.vence>LIC.hoy()?l.vence:LIC.hoy();const addM=(s,m)=>{const d=pd(s);d.setMonth(d.getMonth()+m);return ymd(d)};
+ const ch={m1:{plan:'full',vence:addM(base,1)},a1:{plan:'full',vence:addM(base,12)},inf:{plan:'full',vence:null},p7:{plan:'prueba',vence:addD(base,7)},stop:{vence:addD(LIC.hoy(),-1)}}[a];
+ if(a==='stop'&&!confirmTwice('stop'+em))return;
+ await CL.req('/rest/v1/licencias?email=eq.'+encodeURIComponent(em),{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify(ch)});toast('Listo');admLoad()}
+let SURE='';const confirmTwice=k=>{if(SURE===k){SURE='';return true}SURE=k;toast('Toca de nuevo para confirmar');setTimeout(()=>{if(SURE===k)SURE=''},4000);return false};
+/* Con el plan vencido se puede mirar y descargar, pero no crear ni editar */
+const RO_ACTS=['nvisita','npac','editpac','nconsulta','nvac','nreceta','nexam','nrecL','nexamL','naudio','kSave','tokOn','restoreOk','delT','delF','vaciar','reset','vaciarOk','resetOk','recGo','recSave'];
+const RO_SEL='[data-confirm],[data-atender],[data-agvac],[data-delh],[data-delmed],'+RO_ACTS.map(a=>`[data-act="${a}"]`).join(',');
+const RO_FORMS=['fVis','fPac','fCon','fVac','fRec','fPerfil'];
+document.addEventListener('click',e=>{if(PTOK||LIC.ok())return;const el=e.target.closest(RO_SEL);if(!el)return;e.preventDefault();e.stopImmediatePropagation();close();mContratar()},true);
+document.addEventListener('submit',e=>{if(PTOK||LIC.ok()||!RO_FORMS.includes(e.target.id))return;e.preventDefault();e.stopImmediatePropagation();close();mContratar()},true);
+document.addEventListener('change',e=>{if(PTOK||LIC.ok()||!['upF','upT','upB'].includes(e.target.id))return;e.stopImmediatePropagation();e.target.value='';mContratar()},true);
 let pushT=null,cloudSt='',pendingCloud=null;
 const hora=ts=>new Date(ts).toLocaleString('es-CL',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
 function cloudHtml(){if(!CL.on()||!CL.ses)return'';const m={ok:['ok','Respaldado en la nube'+(S.subido?' · '+hora(S.subido):'')],sync:['','Guardando en la nube…'],err:['err','Sin conexión: se respalda solo al volver internet']}[cloudSt]||['','Respaldo online activo'];return `<div class="cloud" data-cloud><i class="${m[0]}"></i>${esc(m[1])}</div>`}
 function cloudState(st){cloudSt=st;document.querySelectorAll('[data-cloud]').forEach(el=>el.outerHTML=cloudHtml())}
 function schedPush(){if(PTOK||!CL.on()||!CL.ses)return;clearTimeout(pushT);pushT=setTimeout(push,2500)}
-async function push(){if(PTOK||!CL.on()||!CL.ses)return;clearTimeout(pushT);cloudState('sync');const ts=S.modificado||Date.now();
+async function push(){if(PTOK||!CL.on()||!CL.ses||!LIC.ok())return;clearTimeout(pushT);cloudState('sync');const ts=S.modificado||Date.now();
  try{await CL.req('/rest/v1/respaldos',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({user_id:CL.ses.id,datos:S,actualizado:new Date(ts).toISOString()})});
   const ports=S.tutores.filter(t=>t.token).map(t=>({token:t.token,user_id:CL.ses.id,datos:portalData(t.id),actualizado:new Date().toISOString()}));
   if(ports.length)await CL.req('/rest/v1/portal',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify(ports)});
@@ -460,6 +513,7 @@ function vPerfil(){const p=S.perfil;return `<h1>Perfil y recetario</h1><p class=
  <div class="imgs"><figure>${firma()?`<img alt="Firma y timbre" src="${firma()}" style="width:180px;height:130px">`:'<div class="empty" style="width:180px;height:130px;padding:8px;font-size:13px;display:grid;place-items:center">Falta la firma y el timbre</div>'}<span class="tag ${firma()?'ok':'a'}">Firma y timbre</span><label class="btn sm">Subir imagen<input id="upF" type="file" accept="image/*" hidden></label>${p.firma?'<button type="button" class="btn sm" data-act="delF">Quitar</button>':''}</figure>
  <figure>${timbre()?`<img alt="Timbre" src="${timbre()}">`:'<div class="empty" style="width:120px;height:90px;padding:8px;font-size:12px;display:grid;place-items:center">Sin timbre aparte</div>'}<span class="tag m">Timbre aparte, opcional</span><label class="btn sm">Subir timbre<input id="upT" type="file" accept="image/*" hidden></label>${p.timbre?'<button type="button" class="btn sm" data-act="delT">Quitar</button>':''}</figure></div>
  <div class="mdacts" style="justify-content:flex-start"><button class="btn p" type="submit">Guardar datos</button></div></form>
+ ${LIC.admin()?'<h2>Administración</h2><p class="sub">Registra clientas, revisa sus pruebas y activa la versión full.</p><div class="acts"><button type="button" class="btn p" data-act="admin">Ver clientas</button></div>':''}
  <h2>Respaldo online</h2>${!CL.on()?'<div class="note">El respaldo online todavía no está conectado. Mientras tanto, descarga el respaldo en archivo de más abajo.</div>':CL.ses?`<p class="sub">Conectada como <b>${esc(CL.ses.email)}</b>. Cada cambio se guarda solo en la nube; si cambias de celular, entras con el mismo correo y recuperas todo.</p>${cloudHtml()}<div class="acts" style="margin-top:10px"><button type="button" class="btn p" data-act="pushNow">Respaldar ahora</button><button type="button" class="btn" data-act="pullNow">Traer datos de la nube</button><button type="button" class="btn" data-act="logout">Cerrar sesión</button></div>`:`<p class="sub">Entra con el correo de la app para guardar todo en la nube. Si es la primera vez, usa Crear cuenta y confirma el correo.</p>
  <form id="fLogin" class="f"><div class="f2"><label class="l">Correo<input id="lg_e" type="email" autocomplete="username" value="${esc(S.perfil.correo)}"></label><label class="l">Clave<input id="lg_p" type="password" autocomplete="current-password"></label></div>
  <div class="acts"><button class="btn p" type="submit">Entrar</button><button type="button" class="btn" data-act="signup">Crear cuenta</button></div></form>`}
@@ -511,9 +565,11 @@ async function portalMain(){localStorage.setItem('appvet.tutorToken',PTOK);docum
   if(PD)localStorage.setItem(ck,JSON.stringify(PD));else localStorage.removeItem(ck);drawPortal()}
  catch(e){drawPortal(PD?'<div class="note" style="margin-top:14px">Sin conexión: estás viendo la última versión guardada.</div>':'<div class="note" style="margin-top:14px">No se pudo cargar la ficha. Revisa tu conexión.</div>')}}
 
-function render(){if(PTOK)return drawPortal();renderNav();$('#blogo').src=LOGO;$('#bname').textContent=S.perfil.nombre;let h;
+function render(){if(PTOK)return drawPortal();$('#blogo').src=LOGO;
+ if(CL.on()&&!CL.ses){$('#nav').hidden=true;document.querySelector('.role').hidden=true;$('#bname').textContent='';$('#app').innerHTML=vLogin();return}
+ document.querySelector('.role').hidden=false;renderNav();$('#bname').textContent=S.perfil.nombre;let h;
  if(S.rol==='tutor')h=vTutor();
- else h=({hoy:vHoy,pacientes:vPacientes,paciente:()=>vPaciente(false),recetas:vRecetas,vacunas:vVacunas,perfil:vPerfil}[V.view]||vHoy)();
+ else h=licBanner()+({hoy:vHoy,pacientes:vPacientes,paciente:()=>vPaciente(false),recetas:vRecetas,vacunas:vVacunas,perfil:vPerfil,admin:vAdmin}[V.view]||vHoy)();
  $('#app').innerHTML=h;hydrateAudio()}
 
 /* MODALS */
@@ -644,7 +700,7 @@ function mVer(id){const r=S.recetas.find(x=>x.id===id);const I=recInfo(r);
 /* EVENTS */
 $('#rVet').addEventListener('click',()=>{S.rol='vet';V={...V,view:'hoy',pac:null,tab:'historial'};save();render()});
 $('#rTut').addEventListener('click',()=>{S.rol='tutor';PV={pet:null,tab:'resumen'};if(!tut(S.tutorVista)&&S.tutores[0])S.tutorVista=S.tutores[0].id;V={...V,view:'tinicio',pac:null,tab:'historial'};save();render()});
-document.addEventListener('click',e=>{const el=e.target.closest('[data-nav],[data-rango],[data-act],[data-pac],[data-tpac],[data-tab],[data-vfil],[data-atender],[data-ver],[data-send],[data-close],[data-additem],[data-delitem],[data-agvac],[data-confirm],[data-ovbg],[data-ppet],[data-ptab],[data-ics],[data-calc],[data-close2],[data-delh],[data-delmed],[data-copy],[data-vertut]');if(!el)return;const d=el.dataset;
+document.addEventListener('click',e=>{const el=e.target.closest('[data-nav],[data-rango],[data-act],[data-pac],[data-tpac],[data-tab],[data-vfil],[data-atender],[data-ver],[data-send],[data-close],[data-additem],[data-delitem],[data-agvac],[data-confirm],[data-ovbg],[data-ppet],[data-ptab],[data-ics],[data-calc],[data-close2],[data-delh],[data-delmed],[data-copy],[data-vertut],[data-adm]');if(!el)return;const d=el.dataset;
  if('ovbg'in d){if(e.target===el){el.parentElement.id==='ovl2'?close2():close()}return}
  if('close2'in d)return close2();
  if('close'in d)return close();
@@ -653,6 +709,7 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-nav],[dat
  if(d.ics){const v=S.visitas.find(x=>x.id===d.ics);if(v)addToCal([v]);return}
  if('calc'in d){CALC_ITEM=el.closest('.item');const pid=val('r_pac');const pp=pid&&pac(pid);mCalc({kg:pp&&pp.pesos.length?pp.pesos[pp.pesos.length-1].kg:val('rl_peso'),med:CALC_ITEM.querySelector('.i_med').value.trim()});return}
  if(d.delh){if(el.dataset.sure){const h=S.historial.find(x=>x.id===d.delh);if(h){S.historial=S.historial.filter(x=>x!==h);if(h.audioId){IDB.del(h.audioId).catch(()=>{});if(CL.ses&&h.subido)CL.req(audPath(h.audioId),{method:'DELETE'}).catch(()=>{})}save();render();toast('Nota eliminada')}}else{el.dataset.sure=1;el.textContent='Sí, eliminar';el.classList.add('a')}return}
+ if(d.adm){admAct(d.adm,d.em).catch(()=>toast('No se pudo guardar. Revisa la conexión.'));return}
  if(d.delmed){S.meds.splice(Number(d.delmed),1);save();render();return}
  if(d.copy){navigator.clipboard?.writeText(d.copy).then(()=>toast('Enlace copiado'),()=>toast('No se pudo copiar'));return}
  if(d.vertut){S.rol='tutor';S.tutorVista=d.vertut;PV={pet:null,tab:'resumen'};save();render();scrollTo(0,0);return}
@@ -683,8 +740,11 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-nav],[dat
   else if(a==='recSave'){if(REC&&REC.mr.state==='recording'){toast('Detén la grabación primero');return}if(!REC||!REC.blob){toast('Graba el audio primero');return}
    const id=uid(),r=REC;IDB.put(id,r.blob).then(()=>{S.historial.push({id:uid(),pacId:V.pac,fecha:today(),motivo:'Nota de audio',audioId:id,dur:r.dur,anam:'',examen:{},dx:'',tto:val('au_t'),visible:false,prox:'',subido:false});REC=null;save();close();V.tab='historial';render();toast('Nota de audio guardada')}).catch(()=>toast('No se pudo guardar el audio en este dispositivo'))}
   else if(a==='calAll'){const t=today();addToCal(S.visitas.filter(v=>v.fecha>=t&&v.fecha<=addD(t,6)&&v.estado!=='cancelada'&&v.estado!=='realizada').sort((x,y)=>(x.fecha+x.hora).localeCompare(y.fecha+y.hora)))}
-  else if(a==='signup'){const em=val('lg_e'),pw=$('#lg_p').value;if(!em||!pw){toast('Escribe correo y clave');return}CL.auth('signup?redirect_to='+encodeURIComponent(location.origin+location.pathname),{email:em,password:pw}).then(j=>{if(j.access_token){CL.set(j);render();pull()}else toast('Te enviamos un correo para confirmar la cuenta. Confírmalo y luego toca Entrar.')}).catch(e=>toast(AUTHERR(e.message)))}
-  else if(a==='logout'){CL.set(null);cloudSt='';render();toast('Sesión cerrada. Los datos siguen en este dispositivo.')}
+  else if(a==='contratar')mContratar();
+  else if(a==='licReload'){LIC.fetch().then(()=>{close();render();toast(LIC.ok()?'Tu plan está activo':'Todavía no vemos el pago registrado')})}
+  else if(a==='admin'){V.view='admin';ADM=null;render();scrollTo(0,0);admLoad()}
+  else if(a==='signup'){const em=val('lg_e'),pw=$('#lg_p').value;if(!em||!pw){toast('Escribe correo y clave');return}CL.auth('signup?redirect_to='+encodeURIComponent(location.origin+location.pathname),{email:em,password:pw}).then(async j=>{if(j.access_token){CL.set(j);await LIC.fetch();V.view='hoy';render();pull();toast('Cuenta creada')}else toast('Te enviamos un correo para confirmar la cuenta. Confírmalo y luego toca Entrar.')}).catch(e=>toast(SUPAERR(e.message)))}
+  else if(a==='logout'){CL.set(null);LIC.d=null;localStorage.removeItem('appvet.lic');cloudSt='';render();toast('Sesión cerrada. Los datos siguen en este dispositivo.')}
   else if(a==='pushNow'){push().then(()=>toast(cloudSt==='ok'?'Respaldo listo':'No se pudo respaldar. Revisa la conexión.'))}
   else if(a==='pullNow'){pull()}
   else if(a==='useCloud'){if(pendingCloud){useCloud(pendingCloud);pendingCloud=null;close();toast('Datos de la nube cargados')}}
@@ -734,15 +794,19 @@ document.addEventListener('submit',e=>{e.preventDefault();const f=e.target;
    if(!r.items.length){toast('Agrega al menos un medicamento');return}r.retenida=$('#r_ret').checked}
   else{r.examenes=[...document.querySelectorAll('.r_ex:checked')].map(c=>c.value);r.otro=val('r_otro');r.sospecha=val('r_sos');if(!r.examenes.length&&!r.otro){toast('Marca al menos un examen');return}}
   S.recetas.push(r);save();if(V.view==='paciente')V.tab='recetas';render();mVer(r.id)}
- if(f.id==='fLogin'){const em=val('lg_e'),pw=$('#lg_p').value;if(!em||!pw){toast('Escribe correo y clave');return}CL.auth('token?grant_type=password',{email:em,password:pw}).then(j=>{CL.set(j);render();toast('Sesión iniciada');pull()}).catch(e=>toast(AUTHERR(e.message)))}
+ if(f.id==='fLogin'){const em=val('lg_e'),pw=$('#lg_p').value;if(!em||!pw){toast('Escribe correo y clave');return}CL.auth('token?grant_type=password',{email:em,password:pw}).then(async j=>{CL.set(j);LIC.load();await LIC.fetch();V.view='hoy';render();toast('Sesión iniciada');pull()}).catch(e=>toast(AUTHERR(e.message)))}
+ if(f.id==='fAdm'){const em=val('ad_e').toLowerCase(),n=Math.max(1,Number(val('ad_d'))||7);if(!em)return;
+  CL.req('/rest/v1/licencias',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify({email:em,nombre:val('ad_n')||null,plan:'prueba',vence:addD(LIC.hoy(),n)})}).then(()=>{toast('Clienta registrada: ya puede crear su cuenta');admLoad()},e=>toast(/duplicate|23505/.test(e.message)?'Ese correo ya está registrado':'No se pudo registrar. Revisa la conexión.'))}
+ if(f.id==='fAjustes'){CL.req('/rest/v1/ajustes?id=eq.1',{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({contacto_wa:val('aj_wa')||null,contacto_correo:val('aj_c')||null,precio:val('aj_p')||null})}).then(()=>LIC.fetch()).then(()=>{toast('Datos de contacto guardados');render()},()=>toast('No se pudo guardar. Revisa la conexión.'))}
  if(f.id==='fCalc'){calcRun()}
  if(f.id==='fPerfil'){['nombre','titulo','rut','domicilio','tel','instagram','correo'].forEach(k=>S.perfil[k]=val('pf_'+k));save();render();toast('Datos guardados')}
 });
 if(PTOK)portalMain();
-else{V.view=S.rol==='tutor'?'tinicio':'hoy';if(!S.modificado){S.modificado=Date.now();persist()}render();flatten();
- if(CL.ses)pull();
- addEventListener('online',()=>{if(CL.ses)pull()});
- document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&CL.ses&&!$('#ovl').innerHTML)pull()});
+else{V.view=S.rol==='tutor'?'tinicio':'hoy';if(!S.modificado){S.modificado=Date.now();persist()}LIC.load();render();flatten();
+ const licRefresh=()=>LIC.fetch().then(()=>{if(!$('#ovl').innerHTML)render()});
+ if(CL.ses){licRefresh();pull()}
+ addEventListener('online',()=>{if(CL.ses){licRefresh();pull()}});
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&CL.ses&&!$('#ovl').innerHTML){licRefresh();pull()}});
  setInterval(()=>{if(S.rol==='vet'&&V.view==='hoy'&&!$('#ovl').innerHTML)render()},60000)}
 if('serviceWorker' in navigator&&location.protocol==='https:'&&!location.hostname.endsWith('claude.ai')){navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{r.update();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')r.update()})}).catch(()=>{});let swr=!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(swr||REC||$('#ovl').innerHTML)return;swr=true;location.reload()})}
 }
