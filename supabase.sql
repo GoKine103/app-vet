@@ -143,3 +143,6 @@ insert into public.licencias (email, nombre, plan, vence)
 -- Para nombrar administradora (correr aparte, con el correo real; no se guarda en este archivo público):
 -- insert into public.admins (email) values ('correo@ejemplo.com');
 -- insert into public.licencias (email, nombre, plan, vence) values ('correo@ejemplo.com', 'Administración', 'full', null) on conflict (email) do update set plan = 'full', vence = null;
+
+-- Pago por transferencia: datos que ven las clientas al tocar "Activar plan"
+alter table public.ajustes add column if not exists transferencia text;
