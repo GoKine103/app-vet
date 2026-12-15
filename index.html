@@ -524,7 +524,12 @@ function vVacunas(){const lim=V.vfil==='all'?9999:Number(V.vfil);const vs=S.vacu
  return `<div class="vrow ${s.n<=3?'due':''}"><div><h3><button type="button" class="btn sm" style="all:unset;cursor:pointer" data-pac="${p.id}">${esc(p.nombre)}</button> · ${esc(v.nombre)}</h3><p class="meta" style="margin:2px 0 6px">${esc(t.nombre)} · ${esc(fmt(v.proxima))}</p><div class="acts"><a class="btn sm" href="${wa}" target="_blank" rel="noopener">Escribir por WhatsApp</a><button type="button" class="btn sm" data-agvac="${v.id}">Agendar</button></div></div><span class="tag ${s.c}">${esc(s.t)}</span></div>`}).join(''):'<div class="empty">Nadie por vacunar en este período.</div>'}
  <div class="note" style="margin-top:18px">Usa "Escribir por WhatsApp" para avisar al tutor. Los tutores con enlace al portal ven sus próximas dosis ahí.</div>`}
 
-function vPerfil(){const p=S.perfil;return `<h1>Perfil y recetario</h1><p class="sub">Estos datos salen en cada receta, como exige el Decreto 25 de 2005.</p>
+function licLine(){if(!CL.on()||!CL.ses||!LIC.d)return'';const l=LIC.d.lic,n=LIC.dias();const btn=' <button type="button" class="btn sm p" data-act="contratar">Activar plan</button>';
+ let t;if(!LIC.ok())t=(l&&l.plan==='prueba'?'Tu prueba gratis terminó.':'Tu plan no está activo.')+btn;
+ else if(!l.vence)t='<b>Plan full</b> sin fecha de término.';
+ else{const q=n===0?'hoy es tu último día':'te quedan <b>'+n+(n===1?' día':' días')+'</b>';t=(l.plan==='prueba'?'<b>Prueba gratis:</b> ':'<b>Plan full:</b> ')+q+' de uso (hasta el '+esc(fmt(l.vence))+').'+(l.plan==='prueba'||n<=7?btn:'')}
+ return `<div class="${LIC.ok()?'note':'warn'}" style="margin-top:10px;font-size:13px">${t}</div>`}
+function vPerfil(){const p=S.perfil;return `<h1>Perfil y recetario</h1>${licLine()}<p class="sub">Estos datos salen en cada receta, como exige el Decreto 25 de 2005.</p>
  <form id="fPerfil" class="f"><div class="f2">${[['nombre','Nombre','text'],['titulo','Título','text'],['rut','RUT','text'],['domicilio','Domicilio profesional (lo exige la ley)','text'],['tel','Teléfono','tel'],['instagram','Instagram','text'],['correo','Correo','email']].map(([k,l,t])=>`<label class="l">${l}<input id="pf_${k}" type="${t}" value="${esc(p[k])}"></label>`).join('')}</div>
  <h2>Timbre y firma</h2><p class="sub" style="margin:0">Sube la imagen de la firma y el timbre (PNG con fondo transparente o foto sobre fondo blanco). En el PDF se ponen siempre sobre fondo blanco para que no se vean negros al abrirlos en WhatsApp.</p>
  <div class="imgs"><figure>${firma()?`<img alt="Firma y timbre" src="${firma()}" style="width:180px;height:130px">`:'<div class="empty" style="width:180px;height:130px;padding:8px;font-size:13px;display:grid;place-items:center">Falta la firma y el timbre</div>'}<span class="tag ${firma()?'ok':'a'}">Firma y timbre</span><label class="btn sm">Subir imagen<input id="upF" type="file" accept="image/*" hidden></label>${p.firma?'<button type="button" class="btn sm" data-act="delF">Quitar</button>':''}</figure>
@@ -586,7 +591,7 @@ function render(){if(PTOK)return drawPortal();$('#blogo').src=LOGO;
  if(CL.on()&&!CL.ses){$('#nav').hidden=true;document.querySelector('.role').hidden=true;$('#bname').textContent='';$('#app').innerHTML=vLogin();return}
  document.querySelector('.role').hidden=false;renderNav();$('#bname').textContent=S.perfil.nombre;let h;
  if(S.rol==='tutor')h=vTutor();
- else h=licBanner()+({hoy:vHoy,pacientes:vPacientes,paciente:()=>vPaciente(false),recetas:vRecetas,vacunas:vVacunas,perfil:vPerfil,admin:vAdmin}[V.view]||vHoy)();
+ else h=(V.view==='perfil'?'':licBanner())+({hoy:vHoy,pacientes:vPacientes,paciente:()=>vPaciente(false),recetas:vRecetas,vacunas:vVacunas,perfil:vPerfil,admin:vAdmin}[V.view]||vHoy)();
  $('#app').innerHTML=h;hydrateAudio()}
 
 /* MODALS */
